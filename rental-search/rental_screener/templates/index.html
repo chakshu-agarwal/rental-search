@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="top-bar">
+    <span class="logo">Rental Screener</span>
+    <div style="flex:1"></div>
+    <div style="display:flex; align-items:center; gap:8px;">
+        <span style="color:var(--text-muted); font-size:12px;">Search ZIP:</span>
+        <input type="text" id="zip-search" placeholder="e.g. 44105" style="width:100px;" />
+    </div>
+    <div style="display:flex; align-items:center; gap:8px;">
+        <span style="color:var(--text-muted); font-size:12px;">Budget:</span>
+        <input type="number" id="budget-min" placeholder="Min" style="width:75px;" />
+        <span style="color:var(--text-muted);">&ndash;</span>
+        <input type="number" id="budget-max" placeholder="Max" style="width:75px;" />
+    </div>
+</div>
+
+<div class="exclusion-bar" id="exclusion-bar">
+    <span style="color:var(--text-muted); font-size:11px;">Exclude:</span>
+    {% for state in ["CA", "NY", "OR", "NJ", "MD", "DC", "MN", "ME"] %}
+    <label>
+        <input type="checkbox" name="exclude_state" value="{{ state }}"
+               {% if state in excluded_states %}checked{% endif %} />
+        {{ state }}
+    </label>
+    {% endfor %}
+    <div style="flex:1"></div>
+    <span style="font-size:11px; color:var(--text-muted);" id="zip-count">{{ count }} ZIPs</span>
+</div>
+
+<div class="main-layout">
+    <div class="controls-panel" id="controls-panel">
+        <div class="section-title">Scoring Controls</div>
+
+        {% for var in variables %}
+        {% if var.default_weight > 0 %}
+        <div class="variable-card">
+            <div class="var-header">
+                <span class="var-name">{{ var.label }}</span>
+                <span class="weight-badge" id="badge-{{ var.key }}">W: {{ var.default_weight }}</span>
+            </div>
+            <input type="range" min="0" max="50" value="{{ var.default_weight }}"
+                   id="w-{{ var.key }}" data-key="{{ var.key }}" class="weight-slider" />
+            <div class="range-labels">
+                <span>{{ var.score_min }}{% if 'pct' in var.key or 'rate' in var.key or 'ratio' in var.key %}%{% endif %}</span>
+                <span class="ideal">{{ var.ideal_min }}&ndash;{{ var.ideal_max }}{% if 'pct' in var.key or 'rate' in var.key or 'ratio' in var.key %}%{% endif %}</span>
+                <span>{{ var.score_max }}{% if 'pct' in var.key or 'rate' in var.key or 'ratio' in var.key %}%{% endif %}</span>
+            </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+
+        <div class="optional-section" id="optional-toggle">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="var-name" style="color:var(--text-muted);">&#9654; Optional Variables</span>
+                <span style="font-size:10px; color:var(--text-muted);">{{ variables | selectattr('default_weight', 'equalto', 0) | list | length }} vars</span>
+            </div>
+        </div>
+        <div id="optional-vars" style="display:none;">
+            {% for var in variables %}
+            {% if var.default_weight == 0 %}
+            <div class="variable-card" style="margin-top:12px;">
+                <div class="var-header">
+                    <span class="var-name">{{ var.label }}</span>
+                    <span class="weight-badge" id="badge-{{ var.key }}">W: 0</span>
+                </div>
+                <input type="range" min="0" max="50" value="0"
+                       id="w-{{ var.key }}" data-key="{{ var.key }}" class="weight-slider" />
+                <div class="range-labels">
+                    <span>{{ var.score_min }}</span>
+                    <span class="ideal">{{ var.ideal_min }}&ndash;{{ var.ideal_max }}</span>
+                    <span>{{ var.score_max }}</span>
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+
+        <button class="btn-reset" id="btn-reset">Reset to Defaults</button>
+    </div>
+
+    <div class="results-panel" id="results-container">
+        <div id="results-target">
+            {% include "partials/results_table.html" %}
+        </div>
+
+        <div class="data-footer" id="data-footer">
+            {% if pipeline_runs %}
+            {% for run in pipeline_runs %}
+            <span>{{ run.source | title }}: {{ run.completed_at.strftime('%b %Y') if run.completed_at else 'N/A' }}</span>
+            {% if not loop.last %}<span>|</span>{% endif %}
+            {% endfor %}
+            {% else %}
+            <span>No pipeline data yet &mdash; run: python -m rental_screener.pipeline</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div id="detail-panel" class="results-panel"></div>
+</div>
+{% endblock %}
