@@ -160,3 +160,23 @@ def load_census(session: Session, records: list[dict]) -> dict:
 
     session.commit()
     return {"records_processed": len(records)}
+
+
+def load_census_prev(session: Session, records: list[dict]) -> dict:
+    """Load only population from a previous Census vintage into population_prev.
+
+    Used to compute population_growth_pct during the merge step.
+    """
+    count = 0
+    for rec in records:
+        pop = rec.get("population")
+        if pop is None:
+            continue
+        zip_code = rec["zip_code"]
+        row = session.query(ZipData).filter_by(zip_code=zip_code).first()
+        if row:
+            row.population_prev = pop
+            count += 1
+
+    session.commit()
+    return {"records_processed": count}

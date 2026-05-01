@@ -101,15 +101,25 @@ def _run_zillow(session: Session, data_dir: Path, **kwargs) -> dict:
     return load_zillow(session, zori_path, zhvi_path)
 
 
-def _run_census(session: Session, census_key: str | None = None, census_year: int = 2023, **kwargs) -> dict:
+def _run_census(session: Session, census_key: str | None = None, census_year: int = 2024, **kwargs) -> dict:
     if not census_key:
         raise ValueError("Census API key required. Set CENSUS_API_KEY in .env")
 
-    # Fetch all ZCTAs nationally in one request (state-by-state no longer supported by Census API)
-    from rental_screener.pipeline.census import fetch_census_all
+    from rental_screener.pipeline.census import fetch_census_all, load_census_prev
+
+    # Step 1: Fetch previous year and store population as population_prev
+    prev_year = census_year - 1
+    print(f"[census] Fetching {prev_year} vintage for population_prev...")
+    raw_prev = fetch_census_all(census_key, year=prev_year)
+    records_prev = parse_census_response(raw_prev, vintage=str(prev_year))
+    load_census_prev(session, records_prev)
+
+    # Step 2: Fetch current year as the primary data
+    print(f"[census] Fetching {census_year} vintage as primary...")
     raw = fetch_census_all(census_key, year=census_year)
     records = parse_census_response(raw, vintage=str(census_year))
     stats = load_census(session, records)
+
     return {"records_processed": stats["records_processed"]}
 
 
