@@ -1,0 +1,4 @@
+RegionID,SizeRank,RegionName,RegionType,StateName,State,City,Metro,CountyName,2024-10-31,2024-11-30,2024-12-31
+61616,10,44105,zip,Ohio,OH,Cleveland,"Cleveland-Elyria, OH",Cuyahoga County,1050.0,1060.0,1070.0
+61617,20,46201,zip,Indiana,IN,Indianapolis,"Indianapolis-Carmel-Anderson, IN",Marion County,1200.0,1210.0,1220.0
+61618,30,78701,zip,Texas,TX,Austin,"Austin-Round Rock-Georgetown, TX",Travis County,1800.0,1810.0,1820.0
