@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+    #map { height: calc(100vh - 50px); width: 100%; }
+    .top-bar { padding: 10px 20px; }
+    .legend {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px 16px;
+        font-size: 12px;
+        line-height: 1.8;
+    }
+    .legend h4 { margin-bottom: 6px; color: var(--text-bright); font-size: 13px; }
+    .legend-item { display: flex; align-items: center; gap: 8px; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+    .map-tooltip { font-family: var(--font); font-size: 12px; }
+    .map-tooltip b { font-size: 13px; }
+</style>
+
+<div class="top-bar">
+    <a href="/" class="logo" style="text-decoration:none;">Rental Screener</a>
+    <span style="color:var(--text-muted); margin-left:16px;">Rent-to-Price Ratio Coverage Map</span>
+    <div style="flex:1"></div>
+    <span style="color:var(--text-muted); font-size:12px;" id="map-stats"></span>
+</div>
+
+<div id="map"></div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+(function() {
+    var map = L.map('map').setView([39.5, -98.35], 5);
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 19
+    }).addTo(map);
+
+    // Legend
+    var legend = L.control({position: 'bottomright'});
+    legend.onAdd = function() {
+        var div = L.DomUtil.create('div', 'legend');
+        div.innerHTML = '<h4>Rent-to-Price Ratio</h4>' +
+            '<div class="legend-item"><span class="legend-dot" style="background:#4ade80;"></span> 0.8-1.0% (ideal)</div>' +
+            '<div class="legend-item"><span class="legend-dot" style="background:#22c55e;"></span> 1.0-1.6% (high cash flow)</div>' +
+            '<div class="legend-item"><span class="legend-dot" style="background:#facc15;"></span> 0.5-0.8% (moderate)</div>' +
+            '<div class="legend-item"><span class="legend-dot" style="background:#f87171;"></span> < 0.5% (appreciation play)</div>' +
+            '<div class="legend-item"><span class="legend-dot" style="background:#555; opacity:0.3;"></span> No Zillow data</div>';
+        return div;
+    };
+    legend.addTo(map);
+
+    // Fetch map data
+    fetch('/api/map-data')
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            var hasRtp = 0, noRtp = 0;
+
+            // Draw markers without RTP first (underneath)
+            data.forEach(function(z) {
+                if (z.rtp !== null) return;
+                noRtp++;
+                L.circleMarker([z.lat, z.lng], {
+                    radius: 3,
+                    fillColor: '#555',
+                    fillOpacity: 0.15,
+                    stroke: false,
+                }).addTo(map);
+            });
+
+            // Draw markers with RTP on top
+            data.forEach(function(z) {
+                if (z.rtp === null) return;
+                hasRtp++;
+
+                var color;
+                if (z.rtp >= 0.8 && z.rtp <= 1.0) color = '#4ade80';
+                else if (z.rtp > 1.0) color = '#22c55e';
+                else if (z.rtp >= 0.5) color = '#facc15';
+                else color = '#f87171';
+
+                var marker = L.circleMarker([z.lat, z.lng], {
+                    radius: 5,
+                    fillColor: color,
+                    fillOpacity: 0.7,
+                    color: color,
+                    weight: 1,
+                    opacity: 0.9,
+                });
+
+                marker.bindPopup(
+                    '<div class="map-tooltip">' +
+                    '<b>' + z.zip + '</b> ' + (z.city || '') + ', ' + z.state + '<br>' +
+                    'R/P: <b>' + z.rtp.toFixed(2) + '%</b><br>' +
+                    (z.rent ? 'Rent: $' + Math.round(z.rent).toLocaleString() + '/mo<br>' : '') +
+                    (z.value ? 'Value: $' + Math.round(z.value).toLocaleString() : '') +
+                    '</div>'
+                );
+
+                marker.addTo(map);
+            });
+
+            document.getElementById('map-stats').textContent =
+                hasRtp.toLocaleString() + ' ZIPs with R/P data | ' +
+                noRtp.toLocaleString() + ' without | ' +
+                data.length.toLocaleString() + ' total';
+        });
+})();
+</script>
+{% endblock %}

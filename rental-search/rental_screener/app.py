@@ -301,3 +301,51 @@ def get_zip_detail(
         )
 
     return response_data
+
+
+@app.get("/map", response_class=HTMLResponse)
+def map_view(request: Request):
+    """Render the interactive map page."""
+    return templates.TemplateResponse(request, "map.html", {})
+
+
+@app.get("/api/map-data")
+def get_map_data(session: Session = Depends(get_db)):
+    """Return ZIP coordinates + rent-to-price data for the map."""
+    import csv
+
+    # Load ZIP coordinates from cached file
+    coords_path = BASE_DIR.parent / "data" / "zip_coords.csv"
+    if not coords_path.exists():
+        return {"error": "zip_coords.csv not found. Run pipeline first."}
+
+    coord_lookup: dict[str, tuple[float, float]] = {}
+    with open(coords_path) as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            z = row.get("ZIP", "").strip().zfill(5)
+            lat = row.get("LAT", "").strip()
+            lng = row.get("LNG", "").strip()
+            if z and lat and lng:
+                coord_lookup[z] = (float(lat), float(lng))
+
+    # Query all ZIPs with their RTP data
+    zips = session.query(ZipData).all()
+
+    results = []
+    for z in zips:
+        coords = coord_lookup.get(z.zip_code)
+        if not coords:
+            continue
+        results.append({
+            "zip": z.zip_code,
+            "lat": coords[0],
+            "lng": coords[1],
+            "state": z.state,
+            "city": z.city,
+            "rtp": round(z.rent_to_price_ratio, 3) if z.rent_to_price_ratio else None,
+            "rent": z.zillow_rent,
+            "value": z.zillow_home_value,
+        })
+
+    return results
