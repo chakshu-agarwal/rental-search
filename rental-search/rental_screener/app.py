@@ -1,28 +1,41 @@
-"""FastAPI application — scoring API endpoints.
+"""FastAPI application — scoring API + web frontend.
 
 Endpoints:
-    GET /api/scores   — Ranked list of scored ZIPs (JSON)
-    GET /api/zip/{code} — Detail view for a single ZIP (JSON)
+    GET /                — Main page (Jinja2 template)
+    GET /api/scores      — Ranked ZIPs (JSON or HTMX partial)
+    GET /api/zip/{code}  — ZIP detail (JSON or HTMX partial)
 """
 
+from pathlib import Path
+
 from fastapi import FastAPI, Depends, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from rental_screener.db import get_engine
-from rental_screener.models import ZipData, HudFmr, StateRegulation
+from rental_screener.models import ZipData, HudFmr, StateRegulation, PipelineRun
 from rental_screener.config import SCORING_VARIABLES
 from rental_screener.scoring import score_zip
 
 app = FastAPI(title="Rental Screener", version="0.1.0")
 
+BASE_DIR = Path(__file__).parent
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
 
 def get_db():
+    """Dependency: yields a DB session per request."""
     engine = get_engine()
     with Session(engine) as session:
         yield session
 
 
 def _parse_weights(params: dict) -> dict[str, int]:
+    """Extract weight overrides from query params (w_<key>=<int>)."""
     weights = {}
     for var in SCORING_VARIABLES:
         key = var["key"]
@@ -37,6 +50,15 @@ def _parse_weights(params: dict) -> dict[str, int]:
 def _get_excluded_states(session: Session) -> set[str]:
     rows = session.query(StateRegulation).filter(StateRegulation.is_excluded == True).all()
     return {r.state_code for r in rows}
+
+
+def _build_fmr_lookup(session: Session) -> dict[str, HudFmr]:
+    fmr_lookup: dict[str, HudFmr] = {}
+    all_fmrs = session.query(HudFmr).order_by(HudFmr.fiscal_year.desc()).all()
+    for fmr in all_fmrs:
+        if fmr.zip_code not in fmr_lookup:
+            fmr_lookup[fmr.zip_code] = fmr
+    return fmr_lookup
 
 
 def _zip_to_data_dict(z: ZipData, fmr: HudFmr | None = None) -> dict:
@@ -73,36 +95,38 @@ def _build_result(z: ZipData, score_result: dict) -> dict:
     }
 
 
-@app.get("/api/scores")
-def get_scores(
-    request: Request,
-    budget_min: float | None = Query(None),
-    budget_max: float | None = Query(None),
-    session: Session = Depends(get_db),
-):
-    weights = _parse_weights(dict(request.query_params))
+def _get_pipeline_freshness(session: Session) -> list:
+    """Get latest completed pipeline run per source for data freshness footer."""
+    subq = (
+        session.query(
+            PipelineRun.source,
+            func.max(PipelineRun.completed_at).label("latest"),
+        )
+        .filter(PipelineRun.status == "completed")
+        .group_by(PipelineRun.source)
+        .subquery()
+    )
+    return (
+        session.query(PipelineRun)
+        .join(
+            subq,
+            (PipelineRun.source == subq.c.source)
+            & (PipelineRun.completed_at == subq.c.latest),
+        )
+        .all()
+    )
+
+
+# --- Routes ---
+
+
+@app.get("/", response_class=HTMLResponse)
+def index(request: Request, session: Session = Depends(get_db)):
+    """Render the main page with initial scored data."""
+    weights = {v["key"]: v["default_weight"] for v in SCORING_VARIABLES}
     excluded = _get_excluded_states(session)
-
-    query = session.query(ZipData).filter(~ZipData.state.in_(excluded))
-
-    if budget_min is not None:
-        query = query.filter(
-            ((ZipData.zillow_home_value != None) & (ZipData.zillow_home_value >= budget_min)) |
-            ((ZipData.zillow_home_value == None) & (ZipData.median_home_value != None) & (ZipData.median_home_value >= budget_min))
-        )
-    if budget_max is not None:
-        query = query.filter(
-            ((ZipData.zillow_home_value != None) & (ZipData.zillow_home_value <= budget_max)) |
-            ((ZipData.zillow_home_value == None) & (ZipData.median_home_value != None) & (ZipData.median_home_value <= budget_max))
-        )
-
-    zips = query.all()
-
-    fmr_lookup: dict[str, HudFmr] = {}
-    all_fmrs = session.query(HudFmr).order_by(HudFmr.fiscal_year.desc()).all()
-    for fmr in all_fmrs:
-        if fmr.zip_code not in fmr_lookup:
-            fmr_lookup[fmr.zip_code] = fmr
+    zips = session.query(ZipData).filter(~ZipData.state.in_(excluded)).all()
+    fmr_lookup = _build_fmr_lookup(session)
 
     results = []
     for z in zips:
@@ -111,7 +135,86 @@ def get_scores(
         score_result = score_zip(data_dict, weights)
         results.append(_build_result(z, score_result))
 
-    results.sort(key=lambda r: r["composite_score"] if r["composite_score"] is not None else -1, reverse=True)
+    results.sort(
+        key=lambda r: r["composite_score"] if r["composite_score"] is not None else -1,
+        reverse=True,
+    )
+
+    all_excluded = session.query(StateRegulation).filter(StateRegulation.is_excluded == True).all()
+    pipeline_runs = _get_pipeline_freshness(session)
+
+    return templates.TemplateResponse(
+        request,
+        "index.html",
+        {
+            "results": results,
+            "variables": SCORING_VARIABLES,
+            "excluded_states": {r.state_code for r in all_excluded},
+            "count": len(results),
+            "pipeline_runs": pipeline_runs,
+        },
+    )
+
+
+@app.get("/api/scores")
+def get_scores(
+    request: Request,
+    budget_min: float | None = Query(None),
+    budget_max: float | None = Query(None),
+    exclude_states: str | None = Query(None),
+    session: Session = Depends(get_db),
+):
+    """Return ranked list of scored ZIPs. Returns HTML partial for HTMX, JSON otherwise."""
+    weights = _parse_weights(dict(request.query_params))
+
+    # Use exclude_states query param if provided (from JS checkboxes), otherwise use DB
+    if exclude_states:
+        excluded = set(exclude_states.split(","))
+    else:
+        excluded = _get_excluded_states(session)
+
+    query = session.query(ZipData).filter(~ZipData.state.in_(excluded))
+
+    if budget_min is not None:
+        query = query.filter(
+            ((ZipData.zillow_home_value != None) & (ZipData.zillow_home_value >= budget_min))
+            | (
+                (ZipData.zillow_home_value == None)
+                & (ZipData.median_home_value != None)
+                & (ZipData.median_home_value >= budget_min)
+            )
+        )
+    if budget_max is not None:
+        query = query.filter(
+            ((ZipData.zillow_home_value != None) & (ZipData.zillow_home_value <= budget_max))
+            | (
+                (ZipData.zillow_home_value == None)
+                & (ZipData.median_home_value != None)
+                & (ZipData.median_home_value <= budget_max)
+            )
+        )
+
+    zips = query.all()
+    fmr_lookup = _build_fmr_lookup(session)
+
+    results = []
+    for z in zips:
+        fmr = fmr_lookup.get(z.zip_code)
+        data_dict = _zip_to_data_dict(z, fmr)
+        score_result = score_zip(data_dict, weights)
+        results.append(_build_result(z, score_result))
+
+    results.sort(
+        key=lambda r: r["composite_score"] if r["composite_score"] is not None else -1,
+        reverse=True,
+    )
+
+    # HTMX requests get HTML partial, others get JSON
+    if request.headers.get("HX-Request"):
+        return templates.TemplateResponse(
+            request, "partials/results_table.html",
+            {"results": results, "count": len(results)},
+        )
 
     return {"results": results, "count": len(results)}
 
@@ -122,6 +225,7 @@ def get_zip_detail(
     request: Request,
     session: Session = Depends(get_db),
 ):
+    """Return ZIP detail. Returns HTML partial for HTMX, JSON otherwise."""
     z = session.query(ZipData).filter_by(zip_code=code).first()
     if not z:
         raise HTTPException(status_code=404, detail=f"ZIP {code} not found")
@@ -168,22 +272,32 @@ def get_zip_detail(
             "maintenance": round(best_home_value * 0.01, 2),
         }
 
-    return {
+    response_data = {
         "zip_code": z.zip_code,
         "city": z.city,
         "state": z.state,
         "composite_score": score_result["composite_score"],
         "scores": score_result["scores"],
         "data_completeness": score_result["data_completeness"],
+        "scores_raw": data_dict,
         "context": {
             "price": z.zillow_home_value or z.median_home_value,
             "rent": z.zillow_rent or z.median_rent,
             "median_income": z.median_income,
             "renter_pct": round(renter_pct, 1) if renter_pct else None,
             "population": z.population,
+            "small_mf_pct": z.small_mf_pct,
             "hud_fmr": fmr_dict,
             "rent_confidence_gap_pct": round(rent_confidence, 1) if rent_confidence else None,
             "section_8_ratio": round(section_8_ratio, 2) if section_8_ratio else None,
             "operating_cost_breakdown": op_breakdown,
         },
     }
+
+    # HTMX requests get HTML partial, others get JSON
+    if request.headers.get("HX-Request"):
+        return templates.TemplateResponse(
+            request, "partials/zip_detail.html", response_data,
+        )
+
+    return response_data

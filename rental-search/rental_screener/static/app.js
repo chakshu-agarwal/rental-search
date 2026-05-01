@@ -1,0 +1,138 @@
+(function () {
+    "use strict";
+
+    let debounceTimer = null;
+    const DEBOUNCE_MS = 300;
+
+    function buildQueryString() {
+        const params = new URLSearchParams();
+        document.querySelectorAll(".weight-slider").forEach(function (slider) {
+            params.set("w_" + slider.dataset.key, slider.value);
+        });
+        const budgetMin = document.getElementById("budget-min");
+        const budgetMax = document.getElementById("budget-max");
+        if (budgetMin && budgetMin.value) params.set("budget_min", budgetMin.value);
+        if (budgetMax && budgetMax.value) params.set("budget_max", budgetMax.value);
+        const excluded = [];
+        document.querySelectorAll('input[name="exclude_state"]:checked').forEach(function (cb) {
+            excluded.push(cb.value);
+        });
+        if (excluded.length > 0) params.set("exclude_states", excluded.join(","));
+        return params.toString();
+    }
+
+    function triggerRescore() {
+        var url = "/api/scores?" + buildQueryString();
+        htmx.ajax("GET", url, { target: "#results-target", swap: "innerHTML" });
+    }
+
+    function debouncedRescore() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(triggerRescore, DEBOUNCE_MS);
+    }
+
+    function initSliders() {
+        document.querySelectorAll(".weight-slider").forEach(function (slider) {
+            slider.addEventListener("input", function () {
+                var badge = document.getElementById("badge-" + slider.dataset.key);
+                if (badge) badge.textContent = "W: " + slider.value;
+                debouncedRescore();
+            });
+        });
+    }
+
+    function initBudget() {
+        ["budget-min", "budget-max"].forEach(function (id) {
+            var input = document.getElementById(id);
+            if (input) input.addEventListener("input", debouncedRescore);
+        });
+    }
+
+    function initExclusions() {
+        document.querySelectorAll('input[name="exclude_state"]').forEach(function (cb) {
+            cb.addEventListener("change", triggerRescore);
+        });
+    }
+
+    function initZipSearch() {
+        var input = document.getElementById("zip-search");
+        if (input) {
+            input.addEventListener("keyup", function (e) {
+                if (e.key === "Enter" && input.value.trim().length === 5) {
+                    htmx.ajax("GET", "/api/zip/" + input.value.trim(), {
+                        target: "#detail-panel",
+                        swap: "innerHTML",
+                    });
+                    document.getElementById("detail-panel").classList.add("active");
+                    document.getElementById("results-container").style.display = "none";
+                }
+            });
+        }
+    }
+
+    function initOptionalToggle() {
+        var toggle = document.getElementById("optional-toggle");
+        var vars = document.getElementById("optional-vars");
+        if (toggle && vars) {
+            toggle.addEventListener("click", function () {
+                var isHidden = vars.style.display === "none";
+                vars.style.display = isHidden ? "block" : "none";
+                toggle.querySelector(".var-name").innerHTML = (isHidden ? "&#9660;" : "&#9654;") + " Optional Variables";
+            });
+        }
+    }
+
+    function initReset() {
+        var btn = document.getElementById("btn-reset");
+        if (btn) {
+            btn.addEventListener("click", function () {
+                document.querySelectorAll(".weight-slider").forEach(function (slider) {
+                    slider.value = slider.defaultValue;
+                    var badge = document.getElementById("badge-" + slider.dataset.key);
+                    if (badge) badge.textContent = "W: " + slider.defaultValue;
+                });
+                var budgetMin = document.getElementById("budget-min");
+                var budgetMax = document.getElementById("budget-max");
+                if (budgetMin) budgetMin.value = "";
+                if (budgetMax) budgetMax.value = "";
+                triggerRescore();
+            });
+        }
+    }
+
+    function initSortableHeaders() {
+        document.addEventListener("click", function (e) {
+            var th = e.target.closest(".results-table thead th");
+            if (!th) return;
+            var table = th.closest("table");
+            var tbody = table.querySelector("tbody");
+            var rows = Array.from(tbody.querySelectorAll("tr"));
+            var colIndex = Array.from(th.parentNode.children).indexOf(th);
+            var isNumeric = th.classList.contains("num");
+            var ascending = th.dataset.sortDir !== "asc";
+            th.parentNode.querySelectorAll("th").forEach(function (h) { delete h.dataset.sortDir; });
+            th.dataset.sortDir = ascending ? "asc" : "desc";
+            rows.sort(function (a, b) {
+                var aText = a.children[colIndex].textContent.trim().replace(/[$,%]/g, "");
+                var bText = b.children[colIndex].textContent.trim().replace(/[$,%]/g, "");
+                if (aText === "\u2014" || aText === "") aText = ascending ? "Infinity" : "-Infinity";
+                if (bText === "\u2014" || bText === "") bText = ascending ? "Infinity" : "-Infinity";
+                if (isNumeric || !isNaN(parseFloat(aText))) {
+                    return ascending ? parseFloat(aText) - parseFloat(bText) : parseFloat(bText) - parseFloat(aText);
+                }
+                return ascending ? aText.localeCompare(bText) : bText.localeCompare(aText);
+            });
+            rows.forEach(function (row) { tbody.appendChild(row); });
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        initSliders();
+        initBudget();
+        initExclusions();
+        initZipSearch();
+        initOptionalToggle();
+        initReset();
+        initSortableHeaders();
+    });
+})();
