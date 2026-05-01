@@ -14,6 +14,18 @@
         <span style="color:var(--text-muted);">&ndash;</span>
         <input type="number" id="budget-max" placeholder="Max" style="width:75px;" />
     </div>
+    <div style="display:flex; align-items:center; gap:8px;">
+        <span style="color:var(--text-muted); font-size:12px;">Min data:</span>
+        <select id="min-completeness" style="background:var(--bg-input); border:1px solid var(--border); border-radius:6px; padding:4px 8px; color:var(--text-bright); font-size:12px;">
+            <option value="0">Any</option>
+            <option value="2">2/6</option>
+            <option value="3">3/6</option>
+            <option value="4" selected>4/6</option>
+            <option value="5">5/6</option>
+            <option value="6">6/6</option>
+        </select>
+    </div>
+    <a href="/map" style="color:var(--accent); font-size:12px; text-decoration:none;">Map</a>
 </div>
 
 <div class="exclusion-bar" id="exclusion-bar">

@@ -78,6 +78,14 @@ def _zip_to_data_dict(z: ZipData, fmr: HudFmr | None = None) -> dict:
     }
 
 
+def _completeness_count(data_completeness: str) -> int:
+    """Extract numerator from '5/6' format."""
+    try:
+        return int(data_completeness.split("/")[0])
+    except (ValueError, IndexError):
+        return 0
+
+
 def _build_result(z: ZipData, score_result: dict) -> dict:
     return {
         "zip_code": z.zip_code,
@@ -122,7 +130,7 @@ def _get_pipeline_freshness(session: Session) -> list:
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request, session: Session = Depends(get_db)):
-    """Render the main page with initial scored data."""
+    """Render the main page with initial scored data (page 1, min completeness 4)."""
     weights = {v["key"]: v["default_weight"] for v in SCORING_VARIABLES}
     excluded = _get_excluded_states(session)
     zips = session.query(ZipData).filter(~ZipData.state.in_(excluded)).all()
@@ -135,10 +143,17 @@ def index(request: Request, session: Session = Depends(get_db)):
         score_result = score_zip(data_dict, weights)
         results.append(_build_result(z, score_result))
 
+    # Filter by minimum data completeness (default 4/6)
+    results = [r for r in results if _completeness_count(r["data_completeness"]) >= 4]
+
     results.sort(
         key=lambda r: r["composite_score"] if r["composite_score"] is not None else -1,
         reverse=True,
     )
+
+    # Paginate — first 50
+    page_size = 50
+    page_results = results[:page_size]
 
     all_excluded = session.query(StateRegulation).filter(StateRegulation.is_excluded == True).all()
     pipeline_runs = _get_pipeline_freshness(session)
@@ -147,10 +162,14 @@ def index(request: Request, session: Session = Depends(get_db)):
         request,
         "index.html",
         {
-            "results": results,
+            "results": page_results,
             "variables": SCORING_VARIABLES,
             "excluded_states": {r.state_code for r in all_excluded},
             "count": len(results),
+            "page": 1,
+            "page_size": page_size,
+            "total_pages": (len(results) + page_size - 1) // page_size,
+            "min_completeness": 4,
             "pipeline_runs": pipeline_runs,
         },
     )
@@ -162,6 +181,9 @@ def get_scores(
     budget_min: float | None = Query(None),
     budget_max: float | None = Query(None),
     exclude_states: str | None = Query(None),
+    min_completeness: int = Query(4, ge=0, le=6),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=10, le=200),
     session: Session = Depends(get_db),
 ):
     """Return ranked list of scored ZIPs. Returns HTML partial for HTMX, JSON otherwise."""
@@ -204,19 +226,36 @@ def get_scores(
         score_result = score_zip(data_dict, weights)
         results.append(_build_result(z, score_result))
 
+    # Filter by minimum data completeness
+    results = [r for r in results if _completeness_count(r["data_completeness"]) >= min_completeness]
+
     results.sort(
         key=lambda r: r["composite_score"] if r["composite_score"] is not None else -1,
         reverse=True,
     )
 
+    # Paginate
+    total_count = len(results)
+    total_pages = max(1, (total_count + page_size - 1) // page_size)
+    start = (page - 1) * page_size
+    page_results = results[start : start + page_size]
+
     # HTMX requests get HTML partial, others get JSON
     if request.headers.get("HX-Request"):
         return templates.TemplateResponse(
             request, "partials/results_table.html",
-            {"results": results, "count": len(results)},
+            {
+                "results": page_results,
+                "count": total_count,
+                "page": page,
+                "page_size": page_size,
+                "total_pages": total_pages,
+                "min_completeness": min_completeness,
+                "rank_offset": start,
+            },
         )
 
-    return {"results": results, "count": len(results)}
+    return {"results": page_results, "count": total_count, "page": page, "total_pages": total_pages}
 
 
 @app.get("/api/zip/{code}")

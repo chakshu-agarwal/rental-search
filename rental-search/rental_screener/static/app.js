@@ -1,35 +1,48 @@
 (function () {
     "use strict";
 
-    let debounceTimer = null;
-    const DEBOUNCE_MS = 300;
+    var debounceTimer = null;
+    var DEBOUNCE_MS = 300;
+    var currentPage = 1;
 
-    function buildQueryString() {
-        const params = new URLSearchParams();
+    function buildQueryString(page) {
+        var params = new URLSearchParams();
         document.querySelectorAll(".weight-slider").forEach(function (slider) {
             params.set("w_" + slider.dataset.key, slider.value);
         });
-        const budgetMin = document.getElementById("budget-min");
-        const budgetMax = document.getElementById("budget-max");
+        var budgetMin = document.getElementById("budget-min");
+        var budgetMax = document.getElementById("budget-max");
         if (budgetMin && budgetMin.value) params.set("budget_min", budgetMin.value);
         if (budgetMax && budgetMax.value) params.set("budget_max", budgetMax.value);
-        const excluded = [];
+        var excluded = [];
         document.querySelectorAll('input[name="exclude_state"]:checked').forEach(function (cb) {
             excluded.push(cb.value);
         });
         if (excluded.length > 0) params.set("exclude_states", excluded.join(","));
+        // Min completeness
+        var minComp = document.getElementById("min-completeness");
+        if (minComp) params.set("min_completeness", minComp.value);
+        // Pagination
+        params.set("page", page || currentPage);
         return params.toString();
     }
 
-    function triggerRescore() {
-        var url = "/api/scores?" + buildQueryString();
+    function triggerRescore(page) {
+        currentPage = page || 1;
+        var url = "/api/scores?" + buildQueryString(currentPage);
         htmx.ajax("GET", url, { target: "#results-target", swap: "innerHTML" });
     }
 
     function debouncedRescore() {
+        currentPage = 1; // Reset to page 1 on filter change
         clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(triggerRescore, DEBOUNCE_MS);
+        debounceTimer = setTimeout(function() { triggerRescore(1); }, DEBOUNCE_MS);
     }
+
+    // Expose changePage globally for pagination buttons
+    window.changePage = function(page) {
+        triggerRescore(page);
+    };
 
     function initSliders() {
         document.querySelectorAll(".weight-slider").forEach(function (slider) {
@@ -50,8 +63,13 @@
 
     function initExclusions() {
         document.querySelectorAll('input[name="exclude_state"]').forEach(function (cb) {
-            cb.addEventListener("change", triggerRescore);
+            cb.addEventListener("change", function() { triggerRescore(1); });
         });
+    }
+
+    function initCompleteness() {
+        var select = document.getElementById("min-completeness");
+        if (select) select.addEventListener("change", function() { triggerRescore(1); });
     }
 
     function initZipSearch() {
@@ -95,7 +113,9 @@
                 var budgetMax = document.getElementById("budget-max");
                 if (budgetMin) budgetMin.value = "";
                 if (budgetMax) budgetMax.value = "";
-                triggerRescore();
+                var minComp = document.getElementById("min-completeness");
+                if (minComp) minComp.value = "4";
+                triggerRescore(1);
             });
         }
     }
@@ -113,10 +133,10 @@
             th.parentNode.querySelectorAll("th").forEach(function (h) { delete h.dataset.sortDir; });
             th.dataset.sortDir = ascending ? "asc" : "desc";
             rows.sort(function (a, b) {
-                var aText = a.children[colIndex].textContent.trim().replace(/[$,%]/g, "");
-                var bText = b.children[colIndex].textContent.trim().replace(/[$,%]/g, "");
-                if (aText === "\u2014" || aText === "") aText = ascending ? "Infinity" : "-Infinity";
-                if (bText === "\u2014" || bText === "") bText = ascending ? "Infinity" : "-Infinity";
+                var aText = a.children[colIndex].textContent.trim().replace(/[$,%\u2014]/g, "");
+                var bText = b.children[colIndex].textContent.trim().replace(/[$,%\u2014]/g, "");
+                if (aText === "" || aText === "\u2014") aText = ascending ? "Infinity" : "-Infinity";
+                if (bText === "" || bText === "\u2014") bText = ascending ? "Infinity" : "-Infinity";
                 if (isNumeric || !isNaN(parseFloat(aText))) {
                     return ascending ? parseFloat(aText) - parseFloat(bText) : parseFloat(bText) - parseFloat(aText);
                 }
@@ -130,6 +150,7 @@
         initSliders();
         initBudget();
         initExclusions();
+        initCompleteness();
         initZipSearch();
         initOptionalToggle();
         initReset();

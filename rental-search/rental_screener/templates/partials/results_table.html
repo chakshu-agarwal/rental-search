@@ -1,6 +1,6 @@
 <div id="results-meta" class="results-header">
     <h2>Top ZIP Codes</h2>
-    <span class="meta">{{ count }} ZIPs scored</span>
+    <span class="meta">{{ count | default(0) }} ZIPs scored (min {{ min_completeness | default(4) }}/6 data)</span>
 </div>
 <table class="results-table">
     <thead>
@@ -20,11 +20,12 @@
     </thead>
     <tbody>
         {% for r in results %}
+        {% set rank = (rank_offset | default(0)) + loop.index %}
         <tr hx-get="/api/zip/{{ r.zip_code }}"
             hx-target="#detail-panel"
             hx-swap="innerHTML"
             onclick="document.getElementById('detail-panel').classList.add('active'); document.getElementById('results-container').style.display='none';">
-            <td class="rank" style="color: {% if r.composite_score and r.composite_score >= 80 %}var(--green){% elif r.composite_score and r.composite_score >= 60 %}var(--yellow){% else %}var(--red){% endif %}">{{ loop.index }}</td>
+            <td class="rank" style="color: {% if r.composite_score is not none and r.composite_score >= 80 %}var(--green){% elif r.composite_score is not none and r.composite_score >= 60 %}var(--yellow){% else %}var(--red){% endif %}">{{ rank }}</td>
             <td class="zip-code">{{ r.zip_code }}</td>
             <td>{{ r.city or '' }}</td>
             <td>{{ r.state }}</td>
@@ -35,17 +36,17 @@
                 </span>
                 {% else %}&mdash;{% endif %}
             </td>
-            <td class="num" {% if r.rent_to_price_ratio and r.rent_to_price_ratio >= 0.8 %}style="color:var(--green)"{% endif %}>
-                {{ "%.2f" | format(r.rent_to_price_ratio) if r.rent_to_price_ratio else '&mdash;' }}%
+            <td class="num" {% if r.rent_to_price_ratio is not none and r.rent_to_price_ratio >= 0.8 %}style="color:var(--green)"{% endif %}>
+                {% if r.rent_to_price_ratio is not none %}{{ "%.2f" | format(r.rent_to_price_ratio) }}%{% else %}&mdash;{% endif %}
             </td>
-            <td class="num">{{ "%.1f" | format(r.vacancy_rate) if r.vacancy_rate else '&mdash;' }}%</td>
-            <td class="num">{{ "%.1f" | format(r.job_growth_pct) if r.job_growth_pct else '&mdash;' }}%</td>
-            <td class="num">{{ "%.0f" | format(r.operating_cost_pct) if r.operating_cost_pct else '&mdash;' }}%</td>
+            <td class="num">{% if r.vacancy_rate is not none %}{{ "%.1f" | format(r.vacancy_rate) }}%{% else %}&mdash;{% endif %}</td>
+            <td class="num">{% if r.job_growth_pct is not none %}{{ "%.1f" | format(r.job_growth_pct) }}%{% else %}&mdash;{% endif %}</td>
+            <td class="num">{% if r.operating_cost_pct is not none %}{{ "%.0f" | format(r.operating_cost_pct) }}%{% else %}&mdash;{% endif %}</td>
             <td class="num" style="color:var(--text-muted)">
-                {% if r.price %}${{ "{:,.0f}".format(r.price) }}{% else %}&mdash;{% endif %}
+                {% if r.price is not none %}${{ "{:,.0f}".format(r.price) }}{% else %}&mdash;{% endif %}
             </td>
             <td style="text-align:center">
-                <span class="data-completeness {% if '/' in r.data_completeness and r.data_completeness.split('/')[0] == r.data_completeness.split('/')[1] %}good{% else %}medium{% endif %}">
+                <span class="data-completeness {% if r.data_completeness.split('/')[0] == r.data_completeness.split('/')[1] %}good{% else %}medium{% endif %}">
                     {{ r.data_completeness }}
                 </span>
             </td>
@@ -53,3 +54,16 @@
         {% endfor %}
     </tbody>
 </table>
+
+<!-- Pagination -->
+{% if total_pages is defined and total_pages > 1 %}
+<div style="display:flex; justify-content:center; align-items:center; gap:12px; margin-top:16px; font-size:12px;">
+    {% if page > 1 %}
+    <button onclick="changePage({{ page - 1 }})" style="background:var(--accent-bg); color:var(--accent); border:1px solid var(--border); border-radius:4px; padding:4px 12px; cursor:pointer;">&larr; Prev</button>
+    {% endif %}
+    <span style="color:var(--text-muted);">Page {{ page }} of {{ total_pages }}</span>
+    {% if page < total_pages %}
+    <button onclick="changePage({{ page + 1 }})" style="background:var(--accent-bg); color:var(--accent); border:1px solid var(--border); border-radius:4px; padding:4px 12px; cursor:pointer;">Next &rarr;</button>
+    {% endif %}
+</div>
+{% endif %}

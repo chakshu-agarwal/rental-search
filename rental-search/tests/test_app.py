@@ -89,7 +89,7 @@ class TestScoresEndpoint:
         assert "NY" not in states
 
     def test_custom_weights(self, client):
-        resp = client.get("/api/scores?w_rent_to_price_ratio=50&w_job_growth_pct=50&w_vacancy_rate=0&w_operating_cost_pct=0&w_rent_to_income_pct=0&w_population_growth_pct=0")
+        resp = client.get("/api/scores?w_rent_to_price_ratio=50&w_job_growth_pct=50&w_vacancy_rate=0&w_operating_cost_pct=0&w_rent_to_income_pct=0&w_population_growth_pct=0&min_completeness=0")
         assert resp.status_code == 200
         data = resp.json()
         assert len(data["results"]) > 0
