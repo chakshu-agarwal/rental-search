@@ -1,0 +1,20 @@
+[project]
+name = "rental-screener"
+version = "0.1.0"
+description = "Data-driven rental property investment screener"
+requires-python = ">=3.11"
+dependencies = [
+    "sqlalchemy>=2.0",
+    "pandas>=2.0",
+    "httpx>=0.27",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-httpx>=0.30",
+]
+
+[project.scripts]
+rental-pipeline = "rental_screener.pipeline.__main__:main"
