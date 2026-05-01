@@ -1,1 +1,22 @@
+# Data & DB
+data/
+*.db
+*.sqlite
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+.venv/
+.venv*/
+
+# OS
 .DS_Store
+
+# IDE
+.vscode/
+.idea/
