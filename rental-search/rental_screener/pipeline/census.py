@@ -44,15 +44,20 @@ STATE_FIPS = list(FIPS_TO_STATE.keys())
 
 
 def fetch_census_state(api_key: str, state_fips: str, year: int = 2023) -> list[list[str]]:
+    """Fetch ACS data for ZCTAs. state_fips is ignored — queries all ZCTAs nationally."""
+    return fetch_census_all(api_key, year)
+
+
+def fetch_census_all(api_key: str, year: int = 2023) -> list[list[str]]:
+    """Fetch ACS data for ALL ZCTAs nationally in a single request."""
     var_list = ",".join(VARIABLES.keys())
     url = ACS_BASE.format(year=year)
     params = {
         "get": f"NAME,{var_list}",
         "for": "zip code tabulation area:*",
-        "in": f"state:{state_fips}",
         "key": api_key,
     }
-    with httpx.Client(timeout=30) as client:
+    with httpx.Client(timeout=120) as client:
         resp = client.get(url, params=params)
         resp.raise_for_status()
         return resp.json()

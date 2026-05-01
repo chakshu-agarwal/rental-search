@@ -105,17 +105,12 @@ def _run_census(session: Session, census_key: str | None = None, census_year: in
     if not census_key:
         raise ValueError("Census API key required. Set CENSUS_API_KEY in .env")
 
-    total = 0
-    for fips in STATE_FIPS:
-        try:
-            raw = fetch_census_state(census_key, fips, year=census_year)
-            records = parse_census_response(raw, vintage=str(census_year))
-            stats = load_census(session, records)
-            total += stats["records_processed"]
-        except Exception as e:
-            print(f"[census] State {fips} failed: {e}")
-
-    return {"records_processed": total}
+    # Fetch all ZCTAs nationally in one request (state-by-state no longer supported by Census API)
+    from rental_screener.pipeline.census import fetch_census_all
+    raw = fetch_census_all(census_key, year=census_year)
+    records = parse_census_response(raw, vintage=str(census_year))
+    stats = load_census(session, records)
+    return {"records_processed": stats["records_processed"]}
 
 
 def _run_bls(session: Session, data_dir: Path, bls_year: int = 2023, **kwargs) -> dict:

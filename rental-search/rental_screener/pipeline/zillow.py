@@ -15,7 +15,7 @@ from rental_screener.models import ZipData
 
 ZORI_URL = (
     "https://files.zillowstatic.com/research/public_csvs/zori/"
-    "Zip_zori_uc_sfr_sm_month.csv"
+    "Zip_zori_uc_sfrcondomfr_sm_month.csv"
 )
 ZHVI_URL = (
     "https://files.zillowstatic.com/research/public_csvs/zhvi/"
