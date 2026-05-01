@@ -1,0 +1,26 @@
+{
+    "data": {
+        "basicdata": [
+            {
+                "zip_code": "44105",
+                "Efficiency": 650,
+                "One-Bedroom": 750,
+                "Two-Bedroom": 950,
+                "Three-Bedroom": 1200,
+                "Four-Bedroom": 1400,
+                "smallarea_status": "1",
+                "fiscal_year": "2025"
+            },
+            {
+                "zip_code": "44106",
+                "Efficiency": 700,
+                "One-Bedroom": 800,
+                "Two-Bedroom": 1050,
+                "Three-Bedroom": 1300,
+                "Four-Bedroom": 1500,
+                "smallarea_status": "0",
+                "fiscal_year": "2025"
+            }
+        ]
+    }
+}
