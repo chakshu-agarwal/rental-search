@@ -1,0 +1,155 @@
+"""Pipeline orchestrator — runs data source modules in order.
+
+Execution order:
+1. crosswalk (ZIP-to-county mapping, needed before BLS)
+2. zillow (rent + home values, creates zip_data rows)
+3. census (demographics, merges into zip_data)
+4. bls (job growth, needs crosswalk + zip_data)
+5. hud (FMR, optional)
+6. insurance (state lookup, needs zip_data)
+7. regulations (state exclusion seed)
+8. merge (derived ratios, needs all raw data)
+"""
+
+from datetime import datetime, timezone
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from rental_screener.models import PipelineRun
+from rental_screener.pipeline.crosswalk import download_crosswalk, load_crosswalk
+from rental_screener.pipeline.zillow import download_zillow_csv, load_zillow, ZORI_URL, ZHVI_URL
+from rental_screener.pipeline.census import fetch_census_state, parse_census_response, load_census, STATE_FIPS
+from rental_screener.pipeline.bls import download_bls, parse_bls_csv, load_bls
+from rental_screener.pipeline.hud import fetch_hud_state, parse_hud_response, load_hud, STATE_CODES
+from rental_screener.pipeline.insurance import load_insurance
+from rental_screener.pipeline.regulations import load_regulations
+from rental_screener.pipeline.merge import compute_derived_ratios
+
+SOURCES = [
+    {"name": "crosswalk", "run": "_run_crosswalk"},
+    {"name": "zillow", "run": "_run_zillow"},
+    {"name": "census", "run": "_run_census"},
+    {"name": "bls", "run": "_run_bls"},
+    {"name": "hud", "run": "_run_hud"},
+    {"name": "insurance", "run": "_run_insurance"},
+    {"name": "regulations", "run": "_run_regulations"},
+    {"name": "merge", "run": "_run_merge"},
+]
+
+
+def run_pipeline(
+    session: Session,
+    data_dir: Path = Path("data"),
+    skip: set[str] | None = None,
+    only: set[str] | None = None,
+    census_key: str | None = None,
+    hud_token: str | None = None,
+    bls_year: int = 2023,
+    census_year: int = 2023,
+) -> None:
+    skip = skip or set()
+    data_dir.mkdir(parents=True, exist_ok=True)
+
+    for source in SOURCES:
+        name = source["name"]
+
+        if only and name not in only:
+            continue
+        if name in skip:
+            continue
+
+        started = datetime.now(timezone.utc)
+        run_log = PipelineRun(source=name, started_at=started, status="running")
+        session.add(run_log)
+        session.commit()
+
+        try:
+            runner_fn = globals()[source["run"]]
+            stats = runner_fn(
+                session=session,
+                data_dir=data_dir,
+                census_key=census_key,
+                hud_token=hud_token,
+                bls_year=bls_year,
+                census_year=census_year,
+            )
+            run_log.status = "completed"
+            run_log.records_processed = stats.get("records_processed", 0)
+        except Exception as e:
+            run_log.status = "failed"
+            print(f"[pipeline] {name} failed: {e}")
+
+        run_log.completed_at = datetime.now(timezone.utc)
+        session.commit()
+
+
+def _run_crosswalk(session: Session, data_dir: Path, **kwargs) -> dict:
+    filepath = data_dir / "crosswalk.txt"
+    if not filepath.exists():
+        download_crosswalk(filepath)
+    return load_crosswalk(session, filepath)
+
+
+def _run_zillow(session: Session, data_dir: Path, **kwargs) -> dict:
+    zori_path = data_dir / "zillow_zori_sfr.csv"
+    zhvi_path = data_dir / "zillow_zhvi_sfr.csv"
+    if not zori_path.exists():
+        download_zillow_csv(ZORI_URL, zori_path)
+    if not zhvi_path.exists():
+        download_zillow_csv(ZHVI_URL, zhvi_path)
+    return load_zillow(session, zori_path, zhvi_path)
+
+
+def _run_census(session: Session, census_key: str | None = None, census_year: int = 2023, **kwargs) -> dict:
+    if not census_key:
+        raise ValueError("Census API key required. Set CENSUS_API_KEY in .env")
+
+    total = 0
+    for fips in STATE_FIPS:
+        try:
+            raw = fetch_census_state(census_key, fips, year=census_year)
+            records = parse_census_response(raw, vintage=str(census_year))
+            stats = load_census(session, records)
+            total += stats["records_processed"]
+        except Exception as e:
+            print(f"[census] State {fips} failed: {e}")
+
+    return {"records_processed": total}
+
+
+def _run_bls(session: Session, data_dir: Path, bls_year: int = 2023, **kwargs) -> dict:
+    filepath = data_dir / f"bls_qcew_{bls_year}.csv"
+    if not filepath.exists():
+        download_bls(bls_year, filepath)
+    records = parse_bls_csv(filepath)
+    return load_bls(session, records)
+
+
+def _run_hud(session: Session, hud_token: str | None = None, **kwargs) -> dict:
+    if not hud_token:
+        raise ValueError("HUD API token required. Set HUD_API_TOKEN in .env")
+
+    total = 0
+    for state in STATE_CODES:
+        try:
+            raw = fetch_hud_state(hud_token, state)
+            records = parse_hud_response(raw)
+            stats = load_hud(session, records)
+            total += stats["records_processed"]
+        except Exception as e:
+            print(f"[hud] State {state} failed: {e}")
+
+    return {"records_processed": total}
+
+
+def _run_insurance(session: Session, **kwargs) -> dict:
+    return load_insurance(session)
+
+
+def _run_regulations(session: Session, **kwargs) -> dict:
+    return load_regulations(session)
+
+
+def _run_merge(session: Session, **kwargs) -> dict:
+    return compute_derived_ratios(session)
