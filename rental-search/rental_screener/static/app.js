@@ -22,6 +22,19 @@
         // Min completeness
         var minComp = document.getElementById("min-completeness");
         if (minComp) params.set("min_completeness", minComp.value);
+        // Range slider overrides
+        document.querySelectorAll(".range-slider.range-min").forEach(function (slider) {
+            var key = slider.dataset.key;
+            var def = parseFloat(slider.dataset.default);
+            var val = parseFloat(slider.value);
+            if (Math.abs(val - def) > 0.05) params.set("r_" + key + "_min", val);
+        });
+        document.querySelectorAll(".range-slider.range-max").forEach(function (slider) {
+            var key = slider.dataset.key;
+            var def = parseFloat(slider.dataset.default);
+            var val = parseFloat(slider.value);
+            if (Math.abs(val - def) > 0.05) params.set("r_" + key + "_max", val);
+        });
         // Pagination
         params.set("page", page || currentPage);
         return params.toString();
@@ -115,9 +128,61 @@
                 if (budgetMax) budgetMax.value = "";
                 var minComp = document.getElementById("min-completeness");
                 if (minComp) minComp.value = "4";
+                // Reset range sliders
+                document.querySelectorAll(".range-slider").forEach(function (slider) {
+                    slider.value = slider.dataset.default;
+                });
+                // Re-render range bars
+                document.querySelectorAll(".range-slider.range-min").forEach(function (slider) {
+                    var key = slider.dataset.key;
+                    var bar = document.getElementById("range-bar-" + key);
+                    var display = document.getElementById("range-display-" + key);
+                    if (bar) { bar.style.left = "0%"; bar.style.width = "100%"; }
+                    if (display) display.textContent = slider.dataset.default + "–" + document.querySelector('.range-slider.range-max[data-key="' + key + '"]').dataset.default;
+                });
                 triggerRescore(1);
             });
         }
+    }
+
+    function initRangeSliders() {
+        function updateRangeBar(key) {
+            var minSlider = document.querySelector('.range-slider.range-min[data-key="' + key + '"]');
+            var maxSlider = document.querySelector('.range-slider.range-max[data-key="' + key + '"]');
+            var bar = document.getElementById("range-bar-" + key);
+            var display = document.getElementById("range-display-" + key);
+            if (!minSlider || !maxSlider || !bar) return;
+
+            var min = parseFloat(minSlider.min);
+            var max = parseFloat(minSlider.max);
+            var range = max - min;
+            var low = parseFloat(minSlider.value);
+            var high = parseFloat(maxSlider.value);
+
+            // Enforce min <= max
+            if (low > high) {
+                if (minSlider === document.activeElement) minSlider.value = high;
+                else maxSlider.value = low;
+                low = parseFloat(minSlider.value);
+                high = parseFloat(maxSlider.value);
+            }
+
+            var leftPct = ((low - min) / range) * 100;
+            var widthPct = ((high - low) / range) * 100;
+            bar.style.left = leftPct + "%";
+            bar.style.width = widthPct + "%";
+
+            if (display) display.textContent = low.toFixed(1) + "–" + high.toFixed(1);
+        }
+
+        document.querySelectorAll(".range-slider").forEach(function (slider) {
+            var key = slider.dataset.key;
+            updateRangeBar(key); // Initial render
+            slider.addEventListener("input", function () {
+                updateRangeBar(key);
+                debouncedRescore();
+            });
+        });
     }
 
     function initSortableHeaders() {
@@ -154,6 +219,7 @@
         initZipSearch();
         initOptionalToggle();
         initReset();
+        initRangeSliders();
         initSortableHeaders();
     });
 })();

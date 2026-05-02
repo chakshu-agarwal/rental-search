@@ -41,18 +41,19 @@ class TestScoreZip:
             "rent_to_price_ratio": 0.9,
             "job_growth_pct": 3.0,
             "vacancy_rate": 4.0,
+            "appreciation_10yr": 5.0,
             "operating_cost_pct": 30.0,
             "rent_to_income_pct": 22.0,
             "population_growth_pct": 1.5,
         }
         weights = {
-            "rent_to_price_ratio": 25, "job_growth_pct": 18, "vacancy_rate": 14,
-            "operating_cost_pct": 12, "rent_to_income_pct": 7, "population_growth_pct": 6,
-            "small_mf_pct": 0, "section_8_viability": 0,
+            "rent_to_price_ratio": 20, "job_growth_pct": 18, "vacancy_rate": 14,
+            "appreciation_10yr": 12, "operating_cost_pct": 12, "rent_to_income_pct": 10,
+            "population_growth_pct": 8, "small_mf_pct": 0, "section_8_viability": 0,
         }
         result = score_zip(zip_data, weights)
         assert result["composite_score"] == 100.0
-        assert result["data_completeness"] == "6/6"
+        assert result["data_completeness"] == "7/7"
         assert result["scores"]["rent_to_price_ratio"] == 100.0
 
     def test_missing_data_excluded_from_composite(self):
@@ -62,9 +63,9 @@ class TestScoreZip:
             "vacancy_rate": 4.0,
         }
         weights = {
-            "rent_to_price_ratio": 25, "job_growth_pct": 18, "vacancy_rate": 14,
-            "operating_cost_pct": 0, "rent_to_income_pct": 0, "population_growth_pct": 0,
-            "small_mf_pct": 0, "section_8_viability": 0,
+            "rent_to_price_ratio": 20, "job_growth_pct": 18, "vacancy_rate": 14,
+            "appreciation_10yr": 0, "operating_cost_pct": 0, "rent_to_income_pct": 0,
+            "population_growth_pct": 0, "small_mf_pct": 0, "section_8_viability": 0,
         }
         result = score_zip(zip_data, weights)
         assert result["composite_score"] == 100.0
@@ -77,9 +78,9 @@ class TestScoreZip:
             "small_mf_pct": 15.0,
         }
         weights = {
-            "rent_to_price_ratio": 25, "job_growth_pct": 0, "vacancy_rate": 0,
-            "operating_cost_pct": 0, "rent_to_income_pct": 0, "population_growth_pct": 0,
-            "small_mf_pct": 0, "section_8_viability": 0,
+            "rent_to_price_ratio": 20, "job_growth_pct": 0, "vacancy_rate": 0,
+            "appreciation_10yr": 0, "operating_cost_pct": 0, "rent_to_income_pct": 0,
+            "population_growth_pct": 0, "small_mf_pct": 0, "section_8_viability": 0,
         }
         result = score_zip(zip_data, weights)
         assert result["composite_score"] == 100.0
@@ -88,13 +89,13 @@ class TestScoreZip:
     def test_no_data_returns_none_composite(self):
         zip_data = {}
         weights = {
-            "rent_to_price_ratio": 25, "job_growth_pct": 18, "vacancy_rate": 14,
-            "operating_cost_pct": 12, "rent_to_income_pct": 7, "population_growth_pct": 6,
-            "small_mf_pct": 0, "section_8_viability": 0,
+            "rent_to_price_ratio": 20, "job_growth_pct": 18, "vacancy_rate": 14,
+            "appreciation_10yr": 12, "operating_cost_pct": 12, "rent_to_income_pct": 10,
+            "population_growth_pct": 8, "small_mf_pct": 0, "section_8_viability": 0,
         }
         result = score_zip(zip_data, weights)
         assert result["composite_score"] is None
-        assert result["data_completeness"] == "0/6"
+        assert result["data_completeness"] == "0/7"
 
 
 class TestCompositeScore:

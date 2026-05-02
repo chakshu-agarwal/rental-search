@@ -21,7 +21,9 @@ def test_zip_data_columns(db_session):
         "zillow_rent", "zillow_home_value", "job_growth_pct",
         "insurance_annual", "vacancy_rate", "rent_to_price_ratio",
         "rent_to_income_pct", "population_growth_pct", "operating_cost_pct",
-        "small_mf_pct", "data_updated_at", "census_vintage", "zillow_month",
+        "small_mf_pct", "zhvi_5yr_ago", "zhvi_10yr_ago",
+        "appreciation_5yr", "appreciation_10yr",
+        "data_updated_at", "census_vintage", "zillow_month",
     }
     assert required.issubset(columns), f"Missing columns: {required - columns}"
 

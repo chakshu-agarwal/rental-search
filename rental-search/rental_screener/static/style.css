@@ -107,6 +107,10 @@ body { font-family: var(--font); background: var(--bg-main); color: var(--text);
 #detail-panel { display: none; }
 #detail-panel.active { display: block; }
 
+/* Range sliders (dual-thumb) */
+.range-slider::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: all; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid var(--bg-panel); }
+.range-slider::-moz-range-thumb { pointer-events: all; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid var(--bg-panel); }
+
 @media (max-width: 768px) {
     .main-layout { flex-direction: column; }
     .controls-panel { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }

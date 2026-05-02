@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from rental_screener.db import get_engine
 from rental_screener.models import ZipData, HudFmr, StateRegulation, PipelineRun
-from rental_screener.config import SCORING_VARIABLES
+from rental_screener.config import SCORING_VARIABLES, NON_CONTINENTAL_STATES
 from rental_screener.scoring import score_zip
 
 app = FastAPI(title="Rental Screener", version="0.1.0")
@@ -34,6 +34,23 @@ def get_db():
         yield session
 
 
+def _parse_ranges(params: dict) -> dict[str, dict]:
+    """Extract ideal range overrides from query params (r_<key>_min=X, r_<key>_max=Y)."""
+    ranges = {}
+    for var in SCORING_VARIABLES:
+        key = var["key"]
+        min_param = f"r_{key}_min"
+        max_param = f"r_{key}_max"
+        if min_param in params or max_param in params:
+            ranges[key] = {
+                "ideal_min": float(params[min_param]) if min_param in params else var["ideal_min"],
+                "ideal_max": float(params[max_param]) if max_param in params else var["ideal_max"],
+                "score_min": var["score_min"],
+                "score_max": var["score_max"],
+            }
+    return ranges
+
+
 def _parse_weights(params: dict) -> dict[str, int]:
     """Extract weight overrides from query params (w_<key>=<int>)."""
     weights = {}
@@ -48,8 +65,9 @@ def _parse_weights(params: dict) -> dict[str, int]:
 
 
 def _get_excluded_states(session: Session) -> set[str]:
+    """Get all states to exclude: regulatory exclusions + non-continental."""
     rows = session.query(StateRegulation).filter(StateRegulation.is_excluded == True).all()
-    return {r.state_code for r in rows}
+    return {r.state_code for r in rows} | NON_CONTINENTAL_STATES
 
 
 def _build_fmr_lookup(session: Session) -> dict[str, HudFmr]:
@@ -70,6 +88,7 @@ def _zip_to_data_dict(z: ZipData, fmr: HudFmr | None = None) -> dict:
         "rent_to_price_ratio": z.rent_to_price_ratio,
         "job_growth_pct": z.job_growth_pct,
         "vacancy_rate": z.vacancy_rate,
+        "appreciation_10yr": z.appreciation_10yr,
         "operating_cost_pct": z.operating_cost_pct,
         "rent_to_income_pct": z.rent_to_income_pct,
         "population_growth_pct": z.population_growth_pct,
@@ -100,6 +119,8 @@ def _build_result(z: ZipData, score_result: dict) -> dict:
         "job_growth_pct": z.job_growth_pct,
         "operating_cost_pct": z.operating_cost_pct,
         "rent_to_price_ratio": z.rent_to_price_ratio,
+        "appreciation_10yr": z.appreciation_10yr,
+        "appreciation_5yr": z.appreciation_5yr,
     }
 
 
@@ -129,8 +150,37 @@ def _get_pipeline_freshness(session: Session) -> list:
 
 
 @app.get("/", response_class=HTMLResponse)
-def index(request: Request, session: Session = Depends(get_db)):
-    """Render the main page with initial scored data (page 1, min completeness 4)."""
+def homepage(request: Request, session: Session = Depends(get_db)):
+    """Render the landing page with scoring methodology and live stats."""
+    excluded = _get_excluded_states(session)
+    total_count = session.query(ZipData).filter(~ZipData.state.in_(excluded)).count()
+    state_count = (
+        session.query(ZipData.state)
+        .filter(~ZipData.state.in_(excluded))
+        .filter(ZipData.state != "")
+        .distinct()
+        .count()
+    )
+    pipeline_runs = _get_pipeline_freshness(session)
+    # Only show scored variables (weight > 0) on homepage
+    scored_variables = [v for v in SCORING_VARIABLES if v["default_weight"] > 0]
+
+    return templates.TemplateResponse(
+        request,
+        "home.html",
+        {
+            "count": total_count,
+            "state_count": state_count,
+            "variables": scored_variables,
+            "excluded_states": excluded,
+            "pipeline_runs": pipeline_runs,
+        },
+    )
+
+
+@app.get("/screener", response_class=HTMLResponse)
+def screener(request: Request, session: Session = Depends(get_db)):
+    """Render the screener page with initial scored data (page 1, min completeness 4)."""
     weights = {v["key"]: v["default_weight"] for v in SCORING_VARIABLES}
     excluded = _get_excluded_states(session)
     zips = session.query(ZipData).filter(~ZipData.state.in_(excluded)).all()
@@ -187,11 +237,13 @@ def get_scores(
     session: Session = Depends(get_db),
 ):
     """Return ranked list of scored ZIPs. Returns HTML partial for HTMX, JSON otherwise."""
-    weights = _parse_weights(dict(request.query_params))
+    params = dict(request.query_params)
+    weights = _parse_weights(params)
+    ranges = _parse_ranges(params)
 
     # Use exclude_states query param if provided (from JS checkboxes), otherwise use DB
     if exclude_states:
-        excluded = set(exclude_states.split(","))
+        excluded = set(exclude_states.split(",")) | NON_CONTINENTAL_STATES
     else:
         excluded = _get_excluded_states(session)
 
@@ -223,7 +275,7 @@ def get_scores(
     for z in zips:
         fmr = fmr_lookup.get(z.zip_code)
         data_dict = _zip_to_data_dict(z, fmr)
-        score_result = score_zip(data_dict, weights)
+        score_result = score_zip(data_dict, weights, ranges)
         results.append(_build_result(z, score_result))
 
     # Filter by minimum data completeness
@@ -269,7 +321,9 @@ def get_zip_detail(
     if not z:
         raise HTTPException(status_code=404, detail=f"ZIP {code} not found")
 
-    weights = _parse_weights(dict(request.query_params))
+    params = dict(request.query_params)
+    weights = _parse_weights(params)
+    ranges = _parse_ranges(params)
 
     fmr = (
         session.query(HudFmr)
@@ -279,7 +333,7 @@ def get_zip_detail(
     )
 
     data_dict = _zip_to_data_dict(z, fmr)
-    score_result = score_zip(data_dict, weights)
+    score_result = score_zip(data_dict, weights, ranges)
 
     fmr_dict = None
     rent_confidence = None
@@ -326,6 +380,10 @@ def get_zip_detail(
             "renter_pct": round(renter_pct, 1) if renter_pct else None,
             "population": z.population,
             "small_mf_pct": z.small_mf_pct,
+            "appreciation_5yr": round(z.appreciation_5yr, 2) if z.appreciation_5yr else None,
+            "appreciation_10yr": round(z.appreciation_10yr, 2) if z.appreciation_10yr else None,
+            "zillow_month": z.zillow_month,
+            "census_vintage": z.census_vintage,
             "hud_fmr": fmr_dict,
             "rent_confidence_gap_pct": round(rent_confidence, 1) if rent_confidence else None,
             "section_8_ratio": round(section_8_ratio, 2) if section_8_ratio else None,
@@ -350,13 +408,16 @@ def map_view(request: Request):
 
 @app.get("/api/map-data")
 def get_map_data(session: Session = Depends(get_db)):
-    """Return ZIP coordinates + rent-to-price data for the map."""
+    """Return ZIP coordinates + composite scores for the map.
+
+    Only includes continental US ZIPs with all 7 scored variables populated.
+    """
     import csv
 
     # Load ZIP coordinates from cached file
     coords_path = BASE_DIR.parent / "data" / "zip_coords.csv"
     if not coords_path.exists():
-        return {"error": "zip_coords.csv not found. Run pipeline first."}
+        return []
 
     coord_lookup: dict[str, tuple[float, float]] = {}
     with open(coords_path) as f:
@@ -368,20 +429,35 @@ def get_map_data(session: Session = Depends(get_db)):
             if z and lat and lng:
                 coord_lookup[z] = (float(lat), float(lng))
 
-    # Query all ZIPs with their RTP data
-    zips = session.query(ZipData).all()
+    # Query continental US ZIPs only
+    excluded = _get_excluded_states(session)
+    zips = session.query(ZipData).filter(~ZipData.state.in_(excluded)).all()
+
+    # Default weights for scoring
+    weights = {v["key"]: v["default_weight"] for v in SCORING_VARIABLES}
+    fmr_lookup = _build_fmr_lookup(session)
 
     results = []
     for z in zips:
         coords = coord_lookup.get(z.zip_code)
         if not coords:
             continue
+
+        fmr = fmr_lookup.get(z.zip_code)
+        data_dict = _zip_to_data_dict(z, fmr)
+        score_result = score_zip(data_dict, weights)
+
+        # Only include ZIPs with all 7 scored variables
+        if _completeness_count(score_result["data_completeness"]) < 7:
+            continue
+
         results.append({
             "zip": z.zip_code,
             "lat": coords[0],
             "lng": coords[1],
             "state": z.state,
             "city": z.city,
+            "composite_score": score_result["composite_score"],
             "rtp": round(z.rent_to_price_ratio, 3) if z.rent_to_price_ratio else None,
             "rent": z.zillow_rent,
             "value": z.zillow_home_value,

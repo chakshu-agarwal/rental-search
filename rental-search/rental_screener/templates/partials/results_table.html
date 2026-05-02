@@ -14,6 +14,7 @@
             <th class="num">Vacancy</th>
             <th class="num">Jobs</th>
             <th class="num">OpCost</th>
+            <th class="num">Appr</th>
             <th class="num">Price</th>
             <th style="text-align:center">Data</th>
         </tr>
@@ -42,6 +43,9 @@
             <td class="num">{% if r.vacancy_rate is not none %}{{ "%.1f" | format(r.vacancy_rate) }}%{% else %}&mdash;{% endif %}</td>
             <td class="num">{% if r.job_growth_pct is not none %}{{ "%.1f" | format(r.job_growth_pct) }}%{% else %}&mdash;{% endif %}</td>
             <td class="num">{% if r.operating_cost_pct is not none %}{{ "%.0f" | format(r.operating_cost_pct) }}%{% else %}&mdash;{% endif %}</td>
+            <td class="num" {% if r.appreciation_10yr is not none and r.appreciation_10yr >= 3 %}style="color:var(--green)"{% elif r.appreciation_10yr is not none and r.appreciation_10yr < 0 %}style="color:var(--red)"{% endif %}>
+                {% if r.appreciation_10yr is not none %}{{ "%.1f" | format(r.appreciation_10yr) }}%{% else %}&mdash;{% endif %}
+            </td>
             <td class="num" style="color:var(--text-muted)">
                 {% if r.price is not none %}${{ "{:,.0f}".format(r.price) }}{% else %}&mdash;{% endif %}
             </td>

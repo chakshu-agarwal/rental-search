@@ -1,4 +1,4 @@
-RegionID,SizeRank,RegionName,RegionType,StateName,State,City,Metro,CountyName,2024-10-31,2024-11-30,2024-12-31
-61616,10,44105,zip,Ohio,OH,Cleveland,"Cleveland-Elyria, OH",Cuyahoga County,85000,86000,87000
-61617,20,46201,zip,Indiana,IN,Indianapolis,"Indianapolis-Carmel-Anderson, IN",Marion County,180000,181000,182000
-61618,30,78701,zip,Texas,TX,Austin,"Austin-Round Rock-Georgetown, TX",Travis County,450000,452000,455000
+RegionID,SizeRank,RegionName,RegionType,StateName,State,City,Metro,CountyName,2014-12-31,2019-12-31,2024-10-31,2024-11-30,2024-12-31
+61616,10,44105,zip,Ohio,OH,Cleveland,"Cleveland-Elyria, OH",Cuyahoga County,55000,65000,85000,86000,87000
+61617,20,46201,zip,Indiana,IN,Indianapolis,"Indianapolis-Carmel-Anderson, IN",Marion County,100000,130000,180000,181000,182000
+61618,30,78701,zip,Texas,TX,Austin,"Austin-Round Rock-Georgetown, TX",Travis County,250000,300000,450000,452000,455000
