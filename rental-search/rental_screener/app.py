@@ -206,7 +206,6 @@ def screener(request: Request, session: Session = Depends(get_db)):
     page_size = 50
     page_results = results[:page_size]
 
-    all_excluded = session.query(StateRegulation).filter(StateRegulation.is_excluded == True).all()
     pipeline_runs = _get_pipeline_freshness(session)
 
     # Get all unique states in the data (excluding non-continental)
@@ -214,6 +213,9 @@ def screener(request: Request, session: Session = Depends(get_db)):
         r[0] for r in session.query(ZipData.state).distinct().all()
         if r[0] and r[0] not in NON_CONTINENTAL_STATES
     })
+    # Default included = all states minus regulatory exclusions
+    reg_excluded = {r.state_code for r in session.query(StateRegulation).filter(StateRegulation.is_excluded == True).all()}
+    included_states = [s for s in all_states if s not in reg_excluded]
 
     return templates.TemplateResponse(
         request,
@@ -221,8 +223,7 @@ def screener(request: Request, session: Session = Depends(get_db)):
         {
             "results": page_results,
             "variables": SCORING_VARIABLES,
-            "excluded_states": {r.state_code for r in all_excluded} | NON_CONTINENTAL_STATES,
-            "non_continental": NON_CONTINENTAL_STATES,
+            "included_states": set(included_states),
             "all_states": all_states,
             "count": len(results),
             "page": 1,
@@ -239,8 +240,11 @@ def get_scores(
     request: Request,
     budget_min: float | None = Query(None),
     budget_max: float | None = Query(None),
-    exclude_states: str | None = Query(None),
+    include_states: str | None = Query(None),
     min_completeness: int = Query(4, ge=0, le=7),
+    f_min_score: float | None = Query(None),
+    f_min_rtp: float | None = Query(None),
+    f_max_vacancy: float | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=10, le=200),
     session: Session = Depends(get_db),
@@ -250,13 +254,15 @@ def get_scores(
     weights = _parse_weights(params)
     ranges = _parse_ranges(params)
 
-    # Use exclude_states query param if provided (from JS checkboxes), otherwise use DB
-    if exclude_states:
-        excluded = set(exclude_states.split(",")) | NON_CONTINENTAL_STATES
+    # State filtering: include_states is a positive list of states to show
+    query = session.query(ZipData).filter(~ZipData.state.in_(NON_CONTINENTAL_STATES))
+    if include_states:
+        included = set(include_states.split(","))
+        query = query.filter(ZipData.state.in_(included))
     else:
+        # Default: exclude regulatory states
         excluded = _get_excluded_states(session)
-
-    query = session.query(ZipData).filter(~ZipData.state.in_(excluded))
+        query = query.filter(~ZipData.state.in_(excluded))
 
     if budget_min is not None:
         query = query.filter(
@@ -289,6 +295,14 @@ def get_scores(
 
     # Filter by minimum data completeness
     results = [r for r in results if _completeness_count(r["data_completeness"]) >= min_completeness]
+
+    # Hard cutoff filters
+    if f_min_score is not None:
+        results = [r for r in results if r["composite_score"] is not None and r["composite_score"] >= f_min_score]
+    if f_min_rtp is not None:
+        results = [r for r in results if r["rent_to_price_ratio"] is not None and r["rent_to_price_ratio"] >= f_min_rtp]
+    if f_max_vacancy is not None:
+        results = [r for r in results if r["vacancy_rate"] is not None and r["vacancy_rate"] <= f_max_vacancy]
 
     results.sort(
         key=lambda r: r["composite_score"] if r["composite_score"] is not None else -1,
@@ -393,6 +407,7 @@ def get_zip_detail(
             "small_mf_pct": z.small_mf_pct,
             "appreciation_5yr": round(z.appreciation_5yr, 2) if z.appreciation_5yr else None,
             "appreciation_10yr": round(z.appreciation_10yr, 2) if z.appreciation_10yr else None,
+            "rtp_source": z.rtp_source,
             "zillow_month": z.zillow_month,
             "census_vintage": z.census_vintage,
             "hud_fmr": fmr_dict,
@@ -473,6 +488,7 @@ def get_map_data(request: Request, session: Session = Depends(get_db)):
             "composite_score": score_result["composite_score"],
             "rtp": round(z.rent_to_price_ratio, 3) if z.rent_to_price_ratio else None,
             "rtp_source": z.rtp_source,
+            "vacancy": z.vacancy_rate,
             "rent": z.zillow_rent,
             "value": z.zillow_home_value,
         })

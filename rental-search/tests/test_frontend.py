@@ -90,10 +90,10 @@ class TestScreenerPage:
         assert "Rent-to-Price" in html
         assert "Job Growth" in html
 
-    def test_screener_has_state_exclusion(self, client):
+    def test_screener_has_state_filter(self, client):
         resp = client.get("/screener")
         html = resp.text
-        assert "Exclude" in html or "exclude" in html
+        assert "include_state" in html or "states" in html
 
 
 class TestHTMXPartials:

@@ -14,14 +14,21 @@
         var budgetMax = document.getElementById("budget-max");
         if (budgetMin && budgetMin.value) params.set("budget_min", budgetMin.value);
         if (budgetMax && budgetMax.value) params.set("budget_max", budgetMax.value);
-        var excluded = [];
-        document.querySelectorAll('input[name="exclude_state"]:checked').forEach(function (cb) {
-            excluded.push(cb.value);
+        var included = [];
+        document.querySelectorAll('input[name="include_state"]:checked').forEach(function (cb) {
+            included.push(cb.value);
         });
-        if (excluded.length > 0) params.set("exclude_states", excluded.join(","));
+        if (included.length > 0) params.set("include_states", included.join(","));
         // Min completeness
         var minComp = document.getElementById("min-completeness");
         if (minComp) params.set("min_completeness", minComp.value);
+        // Hard filters
+        var fMinScore = document.getElementById("f-min-score");
+        if (fMinScore && fMinScore.value) params.set("f_min_score", fMinScore.value);
+        var fMinRtp = document.getElementById("f-min-rtp");
+        if (fMinRtp && fMinRtp.value) params.set("f_min_rtp", fMinRtp.value);
+        var fMaxVac = document.getElementById("f-max-vacancy");
+        if (fMaxVac && fMaxVac.value) params.set("f_max_vacancy", fMaxVac.value);
         // Range slider overrides
         document.querySelectorAll(".range-slider.range-min").forEach(function (slider) {
             var key = slider.dataset.key;
@@ -64,11 +71,18 @@
         if (budgetMax && budgetMax.value) params.set("budget_max", budgetMax.value);
         var minComp = document.getElementById("min-completeness");
         if (minComp) params.set("min_completeness", minComp.value);
-        var excluded = [];
-        document.querySelectorAll('input[name="exclude_state"]:checked').forEach(function (cb) {
-            excluded.push(cb.value);
+        var included = [];
+        document.querySelectorAll('input[name="include_state"]:checked').forEach(function (cb) {
+            included.push(cb.value);
         });
-        if (excluded.length > 0) params.set("exclude_states", excluded.join(","));
+        if (included.length > 0) params.set("include_states", included.join(","));
+        // Hard filters
+        var fMinScore = document.getElementById("f-min-score");
+        if (fMinScore && fMinScore.value) params.set("f_min_score", fMinScore.value);
+        var fMinRtp = document.getElementById("f-min-rtp");
+        if (fMinRtp && fMinRtp.value) params.set("f_min_rtp", fMinRtp.value);
+        var fMaxVac = document.getElementById("f-max-vacancy");
+        if (fMaxVac && fMaxVac.value) params.set("f_max_vacancy", fMaxVac.value);
         return params.toString();
     }
 
@@ -112,14 +126,21 @@
         // Min completeness
         var minComp = document.getElementById("min-completeness");
         if (minComp && params.get("min_completeness")) minComp.value = params.get("min_completeness");
-        // State exclusions
-        if (params.get("exclude_states")) {
-            var excluded = params.get("exclude_states").split(",");
-            document.querySelectorAll('input[name="exclude_state"]').forEach(function (cb) {
-                cb.checked = excluded.indexOf(cb.value) !== -1;
+        // State inclusions
+        if (params.get("include_states")) {
+            var included = params.get("include_states").split(",");
+            document.querySelectorAll('input[name="include_state"]').forEach(function (cb) {
+                cb.checked = included.indexOf(cb.value) !== -1;
             });
-            window.updateExclusions && window.updateExclusions();
+            window.updateStateFilter && window.updateStateFilter();
         }
+        // Hard filters
+        var fMinScore = document.getElementById("f-min-score");
+        if (fMinScore && params.get("f_min_score")) fMinScore.value = params.get("f_min_score");
+        var fMinRtp = document.getElementById("f-min-rtp");
+        if (fMinRtp && params.get("f_min_rtp")) fMinRtp.value = params.get("f_min_rtp");
+        var fMaxVac = document.getElementById("f-max-vacancy");
+        if (fMaxVac && params.get("f_max_vacancy")) fMaxVac.value = params.get("f_max_vacancy");
     }
 
     function triggerRescore(page) {
@@ -158,33 +179,39 @@
     }
 
     // Expose globally for inline onclick in state dropdown
-    window.updateExclusions = function() {
-        var count = document.querySelectorAll('input[name="exclude_state"]:checked').length;
-        var label = document.getElementById("state-exclude-label");
-        if (label) label.textContent = count + " states excluded";
+    window.updateStateFilter = function() {
+        var count = document.querySelectorAll('input[name="include_state"]:checked').length;
+        var label = document.getElementById("state-include-label");
+        if (label) label.textContent = count + " states";
         triggerRescore(1);
     };
 
-    function initExclusions() {
+    function initStateFilter() {
         // Close dropdown when clicking outside
         document.addEventListener("click", function(e) {
-            var dropdown = document.getElementById("state-exclude-dropdown");
-            var btn = document.getElementById("state-exclude-btn");
+            var dropdown = document.getElementById("state-include-dropdown");
+            var btn = document.getElementById("state-include-btn");
             if (dropdown && btn && !dropdown.contains(e.target) && !btn.contains(e.target)) {
-                dropdown.classList.remove("active");
                 dropdown.style.display = "none";
             }
         });
         // Toggle dropdown
-        var btn = document.getElementById("state-exclude-btn");
+        var btn = document.getElementById("state-include-btn");
         if (btn) {
             btn.addEventListener("click", function(e) {
                 e.stopPropagation();
-                var dropdown = document.getElementById("state-exclude-dropdown");
+                var dropdown = document.getElementById("state-include-dropdown");
                 var isVisible = dropdown.style.display !== "none";
                 dropdown.style.display = isVisible ? "none" : "block";
             });
         }
+    }
+
+    function initHardFilters() {
+        ["f-min-score", "f-min-rtp", "f-max-vacancy"].forEach(function(id) {
+            var input = document.getElementById(id);
+            if (input) input.addEventListener("input", debouncedRescore);
+        });
     }
 
     function initCompleteness() {
@@ -322,7 +349,8 @@
         restoreFromURL(); // Apply URL params to sliders BEFORE attaching listeners
         initSliders();
         initBudget();
-        initExclusions();
+        initStateFilter();
+        initHardFilters();
         initCompleteness();
         initZipSearch();
         initOptionalToggle();

@@ -41,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--census-key", default=None, help="Census ACS API key")
     parser.add_argument("--hud-token", default=None, help="HUD FMR API bearer token")
-    parser.add_argument("--bls-year", type=int, default=2023, help="BLS QCEW data year (default: 2023)")
+    parser.add_argument("--bls-year", type=int, default=2024, help="BLS QCEW data year (default: 2024)")
     parser.add_argument("--census-year", type=int, default=2024, help="Census ACS vintage year (default: 2024). Previous year fetched automatically for population growth.")
     return parser
 

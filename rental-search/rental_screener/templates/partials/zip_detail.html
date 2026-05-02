@@ -62,7 +62,12 @@
 
         {# Resolve source label #}
         {% if key == 'rent_to_price_ratio' %}
-            {% set source_label = "Zillow " + (context.get('zillow_month', '') or '') if context else 'Zillow' %}
+            {% set rtp_src = context.get('rtp_source', 'zillow') if context else 'zillow' %}
+            {% if rtp_src == 'census' %}
+                {% set source_label = "Census ACS (5yr avg)" %}
+            {% else %}
+                {% set source_label = "Zillow " + (context.get('zillow_month', '') or '') %}
+            {% endif %}
         {% elif key == 'job_growth_pct' %}
             {% set source_label = "BLS QCEW" %}
         {% elif key == 'vacancy_rate' %}
