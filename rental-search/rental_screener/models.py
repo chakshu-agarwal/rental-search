@@ -27,6 +27,7 @@ class ZipData(Base):
     insurance_annual: Mapped[float | None] = mapped_column(Float, nullable=True)
     vacancy_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
     rent_to_price_ratio: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rtp_source: Mapped[str | None] = mapped_column(String, nullable=True)  # "zillow" or "census"
     rent_to_income_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     population_growth_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     operating_cost_pct: Mapped[float | None] = mapped_column(Float, nullable=True)

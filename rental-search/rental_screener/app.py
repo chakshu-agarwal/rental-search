@@ -119,6 +119,7 @@ def _build_result(z: ZipData, score_result: dict) -> dict:
         "job_growth_pct": z.job_growth_pct,
         "operating_cost_pct": z.operating_cost_pct,
         "rent_to_price_ratio": z.rent_to_price_ratio,
+        "rtp_source": z.rtp_source,
         "appreciation_10yr": z.appreciation_10yr,
         "appreciation_5yr": z.appreciation_5yr,
     }

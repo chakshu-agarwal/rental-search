@@ -181,6 +181,7 @@ def load_zillow(session: Session, zori_path: Path, zhvi_path: Path) -> dict:
             "zillow_rent": zillow_rent,
             "zillow_home_value": zillow_home_value,
             "rent_to_price_ratio": rtp,
+            "rtp_source": "zillow" if rtp is not None else None,
             "zillow_month": month,
             "zhvi_5yr_ago": zhvi_5yr_ago,
             "zhvi_10yr_ago": zhvi_10yr_ago,
