@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from rental_screener.db import get_engine
 from rental_screener.models import ZipData, HudFmr, StateRegulation, PipelineRun
-from rental_screener.config import SCORING_VARIABLES
+from rental_screener.config import SCORING_VARIABLES, NON_CONTINENTAL_STATES
 from rental_screener.scoring import score_zip
 
 app = FastAPI(title="Rental Screener", version="0.1.0")
@@ -48,8 +48,9 @@ def _parse_weights(params: dict) -> dict[str, int]:
 
 
 def _get_excluded_states(session: Session) -> set[str]:
+    """Get all states to exclude: regulatory exclusions + non-continental."""
     rows = session.query(StateRegulation).filter(StateRegulation.is_excluded == True).all()
-    return {r.state_code for r in rows}
+    return {r.state_code for r in rows} | NON_CONTINENTAL_STATES
 
 
 def _build_fmr_lookup(session: Session) -> dict[str, HudFmr]:
@@ -70,6 +71,7 @@ def _zip_to_data_dict(z: ZipData, fmr: HudFmr | None = None) -> dict:
         "rent_to_price_ratio": z.rent_to_price_ratio,
         "job_growth_pct": z.job_growth_pct,
         "vacancy_rate": z.vacancy_rate,
+        "appreciation_10yr": z.appreciation_10yr,
         "operating_cost_pct": z.operating_cost_pct,
         "rent_to_income_pct": z.rent_to_income_pct,
         "population_growth_pct": z.population_growth_pct,
@@ -100,6 +102,8 @@ def _build_result(z: ZipData, score_result: dict) -> dict:
         "job_growth_pct": z.job_growth_pct,
         "operating_cost_pct": z.operating_cost_pct,
         "rent_to_price_ratio": z.rent_to_price_ratio,
+        "appreciation_10yr": z.appreciation_10yr,
+        "appreciation_5yr": z.appreciation_5yr,
     }
 
 
