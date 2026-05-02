@@ -52,7 +52,8 @@ def compute_derived_ratios(session: Session) -> dict:
         if best_rent and best_home_value and best_home_value > 0:
             annual_rent = best_rent * 12
             if annual_rent > 0:
-                property_tax = best_home_value * 0.01
+                tax_rate = z.property_tax_rate or 0.01  # Fall back to 1% if no state rate
+                property_tax = best_home_value * tax_rate
                 maintenance = best_home_value * 0.01
                 insurance = z.insurance_annual or 0
                 total_cost = property_tax + insurance + maintenance

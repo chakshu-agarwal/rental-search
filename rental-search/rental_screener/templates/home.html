@@ -107,11 +107,11 @@
     <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--accent); margin: 0 0 2rem;">What We Measure</h2>
 
     {% set descriptions = {
-      'rent_to_price_ratio':  'Monthly rent as a percentage of home value. Higher means stronger cash flow. The 1% rule is increasingly rare — 0.8%+ is solid.',
+      'rent_to_price_ratio':  'Monthly rent as a percentage of home value. Higher means stronger cash flow. Uses Zillow rent data where available; falls back to Census median rent (5-year average, may not capture recent increases) for ZIPs without Zillow coverage.',
       'job_growth_pct':       'Year-over-year employment change at the county level. Jobs create income, income pays rent. More predictive than population growth.',
       'vacancy_rate':         'Percentage of housing units that are vacant. 3-5% is a tight market with pricing power. Too low triggers rent control pressure, too high signals oversupply.',
       'appreciation_10yr':    'Annualized home value growth over 10 years from Zillow data. 3-10% indicates healthy structural appreciation. Above 10% may signal overheating.',
-      'operating_cost_pct':   'Property tax + insurance + maintenance as a percentage of annual rent. Captures the full cost picture — high-tax markets can still have strong yields.',
+      'operating_cost_pct':   'Property tax (state avg rate) + insurance (state avg) + maintenance (1% of value) as a percentage of annual rent. Uses actual state-level tax rates (e.g., NJ 2.2%, AL 0.4%) — not a flat national assumption.',
       'rent_to_income_pct':   'Annual rent as a percentage of area median income. Below 27% means tenants have room for rent increases. Above 30% is HUD cost-burdened.',
       'population_growth_pct':'Year-over-year population change from Census data. Growing populations sustain rental demand, but this metric lags 1-2 years.'
     } %}

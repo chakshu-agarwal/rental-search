@@ -25,6 +25,7 @@ class ZipData(Base):
     zillow_home_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     job_growth_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     insurance_annual: Mapped[float | None] = mapped_column(Float, nullable=True)
+    property_tax_rate: Mapped[float | None] = mapped_column(Float, nullable=True)  # State avg effective rate (e.g., 0.022 for 2.2%)
     vacancy_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
     rent_to_price_ratio: Mapped[float | None] = mapped_column(Float, nullable=True)
     rtp_source: Mapped[str | None] = mapped_column(String, nullable=True)  # "zillow" or "census"

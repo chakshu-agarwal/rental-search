@@ -28,7 +28,7 @@ SCORING_VARIABLES: list[dict] = [
         "key": "job_growth_pct",
         "label": "Job Growth YoY (%)",
         "db_field": "job_growth_pct",
-        "default_weight": 18,
+        "default_weight": 10,
         "ideal_min": 2.0,
         "ideal_max": 5.0,
         "score_min": -2.0,

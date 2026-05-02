@@ -25,9 +25,9 @@ def test_scoring_variable_fields():
 
 
 def test_default_weights_sum():
-    """Active weights (weight > 0) sum to 94."""
+    """Active weights (weight > 0) sum to 86."""
     total = sum(v["default_weight"] for v in SCORING_VARIABLES if v["default_weight"] > 0)
-    assert total == 94
+    assert total == 86
 
 
 def test_default_excluded_states():

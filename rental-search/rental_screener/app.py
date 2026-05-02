@@ -368,8 +368,10 @@ def get_zip_detail(
     best_home_value = z.zillow_home_value or z.median_home_value
     op_breakdown = None
     if best_home_value:
+        tax_rate = z.property_tax_rate or 0.01
         op_breakdown = {
-            "property_tax": round(best_home_value * 0.01, 2),
+            "property_tax": round(best_home_value * tax_rate, 2),
+            "property_tax_rate_pct": round(tax_rate * 100, 2),
             "insurance": z.insurance_annual,
             "maintenance": round(best_home_value * 0.01, 2),
         }

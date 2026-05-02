@@ -43,7 +43,7 @@
         {# Resolve raw value and format it #}
         {% set raw = scores_raw.get(key) if scores_raw and scores_raw.get(key) is not none else None %}
         {% if key == 'rent_to_price_ratio' %}
-            {% set raw_display = ("%.2f%%" | format(raw * 100)) if raw is not none else '&mdash;' %}
+            {% set raw_display = ("%.2f%%" | format(raw)) if raw is not none else '&mdash;' %}
         {% elif key == 'job_growth_pct' %}
             {% set raw_display = ("%.2f%%" | format(raw)) if raw is not none else '&mdash;' %}
         {% elif key == 'vacancy_rate' %}
@@ -159,7 +159,7 @@
             <div class="section-title" style="color:var(--accent); margin-bottom:8px; font-size:12px;">Operating Cost Breakdown</div>
             <div style="background:var(--bg-card); border-radius:8px; border:1px solid var(--border); overflow:hidden;">
                 <div style="display:flex; justify-content:space-between; padding:8px 12px; border-bottom:1px solid var(--border); font-size:12px;">
-                    <span>Property Tax (1%)</span>
+                    <span>Property Tax ({{ context.operating_cost_breakdown.property_tax_rate_pct or '1.0' }}%)</span>
                     <span style="font-weight:600;">${{ "{:,.0f}".format(context.operating_cost_breakdown.property_tax) }}/yr</span>
                 </div>
                 <div style="display:flex; justify-content:space-between; padding:8px 12px; border-bottom:1px solid var(--border); font-size:12px;">
