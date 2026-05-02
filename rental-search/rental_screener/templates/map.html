@@ -276,7 +276,10 @@
             { sticky: true, opacity: 0.95 }
         );
 
-        marker.on('click', function () { openPanel(z.zip); });
+        marker.on('click', function (e) {
+            L.DomEvent.stopPropagation(e);
+            openPanel(z.zip);
+        });
         marker._zipData = z; // store for filtering
         return marker;
     }
