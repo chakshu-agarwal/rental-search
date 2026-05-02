@@ -2,113 +2,348 @@
 
 {% block content %}
 <style>
-    #map { height: calc(100vh - 50px); width: 100%; }
-    .top-bar { padding: 10px 20px; }
+    /* Layout */
+    #map-wrapper {
+        display: flex;
+        height: calc(100vh - 50px);
+        position: relative;
+    }
+    #map {
+        flex: 1;
+        height: 100%;
+        transition: width 0.25s ease;
+    }
+
+    /* Detail panel */
+    #map-detail-panel {
+        position: fixed;
+        right: 0;
+        top: 50px;
+        width: 400px;
+        height: calc(100vh - 50px);
+        background: var(--bg-panel, #1a1a2e);
+        border-left: 1px solid var(--border, #333);
+        overflow-y: auto;
+        display: none;
+        z-index: 1000;
+        box-shadow: -4px 0 24px rgba(0,0,0,0.5);
+        animation: slideIn 0.22s ease;
+    }
+    #map-detail-panel.active {
+        display: block;
+    }
+    @keyframes slideIn {
+        from { transform: translateX(400px); opacity: 0; }
+        to   { transform: translateX(0);    opacity: 1; }
+    }
+    .close-panel {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        display: flex;
+        justify-content: flex-end;
+        padding: 10px 12px 0;
+        background: var(--bg-panel, #1a1a2e);
+    }
+    .close-panel button {
+        background: transparent;
+        border: 1px solid var(--border, #444);
+        color: var(--text-muted, #aaa);
+        border-radius: 4px;
+        padding: 4px 10px;
+        font-size: 13px;
+        cursor: pointer;
+        line-height: 1.4;
+    }
+    .close-panel button:hover {
+        background: var(--bg-card, #222);
+        color: var(--text-bright, #fff);
+    }
+
+    /* Top bar */
+    .top-bar {
+        display: flex;
+        align-items: center;
+        padding: 0 20px;
+        height: 50px;
+        background: var(--bg-panel, #111);
+        border-bottom: 1px solid var(--border, #333);
+        gap: 16px;
+        flex-shrink: 0;
+    }
+    .top-bar .logo {
+        font-weight: 700;
+        font-size: 15px;
+        color: var(--text-bright, #fff);
+        text-decoration: none;
+        letter-spacing: 0.01em;
+    }
+    .top-bar .nav-link {
+        color: var(--text-muted, #aaa);
+        text-decoration: none;
+        font-size: 13px;
+    }
+    .top-bar .nav-link:hover { color: var(--text-bright, #fff); }
+    .top-bar .spacer { flex: 1; }
+    #map-stats {
+        color: var(--text-muted, #aaa);
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    /* Legend */
     .legend {
-        background: var(--bg-card);
-        border: 1px solid var(--border);
+        background: var(--bg-card, #1e1e2e);
+        border: 1px solid var(--border, #333);
         border-radius: 8px;
         padding: 12px 16px;
         font-size: 12px;
         line-height: 1.8;
+        color: var(--text, #ddd);
+        min-width: 200px;
     }
-    .legend h4 { margin-bottom: 6px; color: var(--text-bright); font-size: 13px; }
-    .legend-item { display: flex; align-items: center; gap: 8px; }
-    .legend-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-    .map-tooltip { font-family: var(--font); font-size: 12px; }
+    .legend h4 {
+        margin: 0 0 6px 0;
+        color: var(--text-bright, #fff);
+        font-size: 13px;
+    }
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .legend-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        display: inline-block;
+        flex-shrink: 0;
+    }
+    .legend-note {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border, #333);
+        font-size: 11px;
+        color: var(--text-muted, #888);
+        line-height: 1.5;
+    }
+
+    /* Map tooltip */
+    .map-tooltip { font-family: var(--font, sans-serif); font-size: 12px; }
     .map-tooltip b { font-size: 13px; }
+
+    /* Leaflet overrides for dark theme */
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+        background: var(--bg-card, #1e1e2e);
+        color: var(--text, #ddd);
+        border: 1px solid var(--border, #444);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    }
+    .leaflet-popup-close-button { color: var(--text-muted, #aaa) !important; }
 </style>
 
+<!-- Top navigation bar -->
 <div class="top-bar">
-    <a href="/" class="logo" style="text-decoration:none;">Rental Screener</a>
-    <span style="color:var(--text-muted); margin-left:16px;">Rent-to-Price Ratio Coverage Map</span>
-    <div style="flex:1"></div>
-    <span style="color:var(--text-muted); font-size:12px;" id="map-stats"></span>
+    <a href="/" class="logo">Rental Screener</a>
+    <a href="/screener" class="nav-link">Screener</a>
+    <div class="spacer"></div>
+    <span id="map-stats">Loading map data...</span>
 </div>
 
-<div id="map"></div>
+<!-- Map + panel wrapper -->
+<div id="map-wrapper">
+    <div id="map"></div>
+</div>
 
+<!-- Sliding detail panel (populated via HTMX) -->
+<div id="map-detail-panel">
+    <div class="close-panel">
+        <button onclick="closePanel()" title="Close">&#x2715; Close</button>
+    </div>
+    <div id="map-detail-panel-content" style="padding: 12px 16px;"></div>
+</div>
+
+<!-- Leaflet -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
-(function() {
-    var map = L.map('map').setView([39.5, -98.35], 5);
+(function () {
+    // ── Map initialization ──────────────────────────────────────────────────
+    var map = L.map('map', { preferCanvas: true }).setView([39.5, -98.35], 5);
 
     L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
         maxZoom: 19
     }).addTo(map);
 
-    // Legend
-    var legend = L.control({position: 'bottomright'});
-    legend.onAdd = function() {
+    // ── Legend ──────────────────────────────────────────────────────────────
+    var legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function () {
         var div = L.DomUtil.create('div', 'legend');
-        div.innerHTML = '<h4>Rent-to-Price Ratio</h4>' +
-            '<div class="legend-item"><span class="legend-dot" style="background:#4ade80;"></span> 0.8-1.0% (ideal)</div>' +
-            '<div class="legend-item"><span class="legend-dot" style="background:#22c55e;"></span> 1.0-1.6% (high cash flow)</div>' +
-            '<div class="legend-item"><span class="legend-dot" style="background:#facc15;"></span> 0.5-0.8% (moderate)</div>' +
-            '<div class="legend-item"><span class="legend-dot" style="background:#f87171;"></span> < 0.5% (appreciation play)</div>' +
-            '<div class="legend-item"><span class="legend-dot" style="background:#555; opacity:0.3;"></span> No Zillow data</div>';
+        div.innerHTML =
+            '<h4>Composite Score</h4>' +
+            '<div class="legend-item"><span class="legend-dot" style="background:#4ade80;"></span> 80+ &nbsp;(Strong)</div>' +
+            '<div class="legend-item"><span class="legend-dot" style="background:#facc15;"></span> 60–79 (Moderate)</div>' +
+            '<div class="legend-item"><span class="legend-dot" style="background:#f87171;"></span> &lt;60 &nbsp;(Weak)</div>' +
+            '<div class="legend-item"><span class="legend-dot" style="background:#555; opacity:0.35;"></span> Insufficient data</div>' +
+            '<div class="legend-note">Only ZIPs with all 7 scored<br>variables are color-coded.</div>';
         return div;
     };
     legend.addTo(map);
 
-    // Fetch map data
+    // ── Color helper ────────────────────────────────────────────────────────
+    function scoreColor(score) {
+        if (score === null || score === undefined) return null; // no score
+        if (score >= 80) return '#4ade80';
+        if (score >= 60) return '#facc15';
+        return '#f87171';
+    }
+
+    // ── Panel management ────────────────────────────────────────────────────
+    var panelOpen = false;
+
+    window.closePanel = function () {
+        var panel = document.getElementById('map-detail-panel');
+        panel.classList.remove('active');
+        panel.style.display = 'none';
+        panelOpen = false;
+        map.invalidateSize();
+    };
+
+    function openPanel(zip) {
+        var panel = document.getElementById('map-detail-panel');
+        var content = document.getElementById('map-detail-panel-content');
+        content.innerHTML = '<p style="color:var(--text-muted,#aaa);font-size:13px;">Loading...</p>';
+        panel.classList.add('active');
+        panel.style.display = 'block';
+        panelOpen = true;
+        map.invalidateSize();
+
+        // Load via HTMX if available, else plain fetch
+        if (window.htmx) {
+            htmx.ajax('GET', '/api/zip/' + zip, { target: '#map-detail-panel-content', swap: 'innerHTML' });
+        } else {
+            fetch('/api/zip/' + zip)
+                .then(function (r) { return r.text(); })
+                .then(function (html) { content.innerHTML = html; })
+                .catch(function () {
+                    content.innerHTML = '<p style="color:#f87171;padding:16px;">Failed to load ZIP data.</p>';
+                });
+        }
+    }
+
+    // ── Marker layers ───────────────────────────────────────────────────────
+    var scoredLayer   = L.layerGroup();  // ZIPs with composite_score
+    var unscoredLayer = L.layerGroup();  // ZIPs without composite_score
+
+    // Track all scored markers for zoom-based filtering
+    var allScoredMarkers = []; // [{score, lat, lng, marker}]
+
+    var ZOOM_FULL   = 6;    // show all dots at this zoom and above
+    var TOP_N_LOW   = 1000; // show top N at lower zooms
+
+    function rebuildLayers() {
+        var zoom = map.getZoom();
+        scoredLayer.clearLayers();
+
+        var showAll = zoom >= ZOOM_FULL;
+
+        var toShow;
+        if (showAll) {
+            toShow = allScoredMarkers;
+        } else {
+            // top 1000 by score descending
+            var sorted = allScoredMarkers.slice().sort(function (a, b) { return b.score - a.score; });
+            toShow = sorted.slice(0, TOP_N_LOW);
+        }
+
+        toShow.forEach(function (item) {
+            scoredLayer.addLayer(item.marker);
+        });
+    }
+
+    // ── Fetch & render ──────────────────────────────────────────────────────
     fetch('/api/map-data')
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-            var hasRtp = 0, noRtp = 0;
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            var scoredCount   = 0;
+            var unscoredCount = 0;
 
-            // Draw markers without RTP first (underneath)
-            data.forEach(function(z) {
-                if (z.rtp !== null) return;
-                noRtp++;
-                L.circleMarker([z.lat, z.lng], {
-                    radius: 3,
-                    fillColor: '#555',
-                    fillOpacity: 0.15,
-                    stroke: false,
-                }).addTo(map);
-            });
+            data.forEach(function (z) {
+                var color = scoreColor(z.composite_score);
 
-            // Draw markers with RTP on top
-            data.forEach(function(z) {
-                if (z.rtp === null) return;
-                hasRtp++;
+                if (color === null) {
+                    // No score — gray unscored dot
+                    unscoredCount++;
+                    L.circleMarker([z.lat, z.lng], {
+                        radius: 3,
+                        fillColor: '#555',
+                        fillOpacity: 0.15,
+                        stroke: false
+                    }).addTo(unscoredLayer);
+                    return;
+                }
 
-                var color;
-                if (z.rtp >= 0.8 && z.rtp <= 1.0) color = '#4ade80';
-                else if (z.rtp > 1.0) color = '#22c55e';
-                else if (z.rtp >= 0.5) color = '#facc15';
-                else color = '#f87171';
-
+                // Scored marker
+                scoredCount++;
                 var marker = L.circleMarker([z.lat, z.lng], {
                     radius: 5,
                     fillColor: color,
-                    fillOpacity: 0.7,
+                    fillOpacity: 0.8,
                     color: color,
                     weight: 1,
-                    opacity: 0.9,
+                    opacity: 0.9
                 });
 
-                marker.bindPopup(
+                var scoreLabel = z.composite_score !== null
+                    ? z.composite_score.toFixed(1)
+                    : 'N/A';
+
+                marker.bindTooltip(
                     '<div class="map-tooltip">' +
                     '<b>' + z.zip + '</b> ' + (z.city || '') + ', ' + z.state + '<br>' +
-                    'R/P: <b>' + z.rtp.toFixed(2) + '%</b><br>' +
-                    (z.rent ? 'Rent: $' + Math.round(z.rent).toLocaleString() + '/mo<br>' : '') +
-                    (z.value ? 'Value: $' + Math.round(z.value).toLocaleString() : '') +
-                    '</div>'
+                    'Score: <b>' + scoreLabel + '</b><br>' +
+                    (z.rtp  ? 'R/P: '    + z.rtp.toFixed(2)               + '%<br>' : '') +
+                    (z.rent ? 'Rent: $'  + Math.round(z.rent).toLocaleString()  + '/mo<br>' : '') +
+                    (z.value? 'Value: $' + Math.round(z.value).toLocaleString() : '') +
+                    '</div>',
+                    { sticky: true, opacity: 0.95 }
                 );
 
-                marker.addTo(map);
+                marker.on('click', function () {
+                    openPanel(z.zip);
+                });
+
+                allScoredMarkers.push({ score: z.composite_score, lat: z.lat, lng: z.lng, marker: marker });
             });
 
+            // Add unscored layer (always visible, underneath)
+            unscoredLayer.addTo(map);
+
+            // Initial render of scored layer
+            scoredLayer.addTo(map);
+            rebuildLayers();
+
+            // Update header stats
             document.getElementById('map-stats').textContent =
-                hasRtp.toLocaleString() + ' ZIPs with R/P data | ' +
-                noRtp.toLocaleString() + ' without | ' +
-                data.length.toLocaleString() + ' total';
+                'Showing ' + scoredCount.toLocaleString() +
+                ' ZIPs with complete data for all 7 scored variables';
+        })
+        .catch(function (err) {
+            document.getElementById('map-stats').textContent = 'Error loading map data.';
+            console.error('Map data fetch error:', err);
         });
+
+    // Re-render on zoom change for performance
+    map.on('zoomend', rebuildLayers);
+
+    // Close panel on map click (but not marker click)
+    map.on('click', function () {
+        if (panelOpen) closePanel();
+    });
+
 })();
 </script>
 {% endblock %}

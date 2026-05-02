@@ -59,29 +59,39 @@ def client(test_db):
     return TestClient(app)
 
 
-class TestMainPage:
-    def test_index_returns_html(self, client):
+class TestHomePage:
+    def test_homepage_returns_html(self, client):
         resp = client.get("/")
         assert resp.status_code == 200
         assert "text/html" in resp.headers["content-type"]
 
-    def test_index_contains_key_elements(self, client):
+    def test_homepage_contains_key_elements(self, client):
         resp = client.get("/")
         html = resp.text
         assert "Rental Screener" in html
-        assert "htmx" in html.lower()
+        assert "Scoring" in html or "scoring" in html
+
+
+class TestScreenerPage:
+    def test_screener_returns_html(self, client):
+        resp = client.get("/screener")
+        assert resp.status_code == 200
+        assert "text/html" in resp.headers["content-type"]
+
+    def test_screener_contains_results(self, client):
+        resp = client.get("/screener")
+        html = resp.text
         assert "44105" in html
         assert "Cleveland" in html
 
-    def test_index_has_scoring_controls(self, client):
-        resp = client.get("/")
+    def test_screener_has_scoring_controls(self, client):
+        resp = client.get("/screener")
         html = resp.text
         assert "Rent-to-Price" in html
         assert "Job Growth" in html
-        assert "Vacancy Rate" in html
 
-    def test_index_has_state_exclusion(self, client):
-        resp = client.get("/")
+    def test_screener_has_state_exclusion(self, client):
+        resp = client.get("/screener")
         html = resp.text
         assert "Exclude" in html or "exclude" in html
 

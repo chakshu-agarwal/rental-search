@@ -2,7 +2,7 @@
 
 {% block content %}
 <div class="top-bar">
-    <span class="logo">Rental Screener</span>
+    <a href="/" style="text-decoration:none;"><span class="logo">Rental Screener</span></a>
     <div style="flex:1"></div>
     <div style="display:flex; align-items:center; gap:8px;">
         <span style="color:var(--text-muted); font-size:12px;">Search ZIP:</span>
@@ -52,12 +52,34 @@
                 <span class="var-name">{{ var.label }}</span>
                 <span class="weight-badge" id="badge-{{ var.key }}">W: {{ var.default_weight }}</span>
             </div>
-            <input type="range" min="0" max="50" value="{{ var.default_weight }}"
-                   id="w-{{ var.key }}" data-key="{{ var.key }}" class="weight-slider" />
-            <div class="range-labels">
-                <span>{{ var.score_min }}{% if 'pct' in var.key or 'rate' in var.key or 'ratio' in var.key %}%{% endif %}</span>
-                <span class="ideal">{{ var.ideal_min }}&ndash;{{ var.ideal_max }}{% if 'pct' in var.key or 'rate' in var.key or 'ratio' in var.key %}%{% endif %}</span>
-                <span>{{ var.score_max }}{% if 'pct' in var.key or 'rate' in var.key or 'ratio' in var.key %}%{% endif %}</span>
+            <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
+                <span style="font-size:10px; color:var(--text-muted);">Weight:</span>
+                <input type="range" min="0" max="50" value="{{ var.default_weight }}"
+                       id="w-{{ var.key }}" data-key="{{ var.key }}" class="weight-slider"
+                       style="flex:1;" />
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:10px; color:var(--text-muted);">Range:</span>
+                <div class="range-slider-container" style="flex:1; position:relative; height:20px;">
+                    <div class="range-slider-track" style="position:absolute; top:8px; width:100%; height:4px; background:var(--border); border-radius:2px;">
+                        <div class="range-slider-selected" id="range-bar-{{ var.key }}" style="position:absolute; height:100%; background:var(--green); border-radius:2px;"></div>
+                    </div>
+                    <input type="range" class="range-slider range-min"
+                           min="{{ var.score_min }}" max="{{ var.score_max }}" step="0.1"
+                           value="{{ var.ideal_min }}"
+                           data-key="{{ var.key }}" data-bound="min" data-default="{{ var.ideal_min }}"
+                           style="position:absolute; width:100%; top:0; -webkit-appearance:none; background:transparent; pointer-events:none; z-index:2;" />
+                    <input type="range" class="range-slider range-max"
+                           min="{{ var.score_min }}" max="{{ var.score_max }}" step="0.1"
+                           value="{{ var.ideal_max }}"
+                           data-key="{{ var.key }}" data-bound="max" data-default="{{ var.ideal_max }}"
+                           style="position:absolute; width:100%; top:0; -webkit-appearance:none; background:transparent; pointer-events:none; z-index:3;" />
+                </div>
+            </div>
+            <div class="range-labels" style="margin-top:2px;">
+                <span>{{ var.score_min }}</span>
+                <span class="ideal" id="range-display-{{ var.key }}">{{ var.ideal_min }}&ndash;{{ var.ideal_max }}</span>
+                <span>{{ var.score_max }}</span>
             </div>
         </div>
         {% endif %}

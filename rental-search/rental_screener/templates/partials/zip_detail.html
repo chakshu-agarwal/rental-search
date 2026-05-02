@@ -1,3 +1,4 @@
+{# ── 1. Detail Header ─────────────────────────────────────────────────────── #}
 <div class="detail-header">
     <a class="back-link" onclick="document.getElementById('detail-panel').classList.remove('active'); document.getElementById('detail-panel').innerHTML=''; document.getElementById('results-container').style.display='';">
         &larr; Back to results
@@ -8,6 +9,7 @@
     </div>
 </div>
 
+{# ── 2. Score Hero ─────────────────────────────────────────────────────────── #}
 <div class="score-hero">
     {% set score = composite_score if composite_score is not none else 0 %}
     {% set score_color = 'var(--green)' if score >= 80 else ('var(--yellow)' if score >= 60 else 'var(--red)') %}
@@ -26,87 +28,132 @@
     </div>
 </div>
 
+{# ── 3 & 4. Two-column layout ──────────────────────────────────────────────── #}
 <div class="detail-columns">
+
+    {# ── LEFT: Scored Metrics ─────────────────────────────────────────────── #}
     <div>
-        <div class="section-title" style="color:var(--accent); margin-bottom:16px;">Score Breakdown</div>
+        <div class="section-title" style="color:var(--accent); margin-bottom:16px;">Scored Metrics</div>
+
         {% for key, score_val in scores.items() %}
         {% if score_val is not none %}
         {% set bar_color = 'good' if score_val >= 80 else ('medium' if score_val >= 60 else 'poor') %}
+        {% set score_hex_color = 'var(--green)' if score_val >= 80 else ('var(--yellow)' if score_val >= 60 else 'var(--red)') %}
+
+        {# Resolve raw value and format it #}
+        {% set raw = scores_raw.get(key) if scores_raw and scores_raw.get(key) is not none else None %}
+        {% if key == 'rent_to_price_ratio' %}
+            {% set raw_display = ("%.2f%%" | format(raw * 100)) if raw is not none else '&mdash;' %}
+        {% elif key == 'job_growth_pct' %}
+            {% set raw_display = ("%.2f%%" | format(raw)) if raw is not none else '&mdash;' %}
+        {% elif key == 'vacancy_rate' %}
+            {% set raw_display = ("%.1f%%" | format(raw)) if raw is not none else '&mdash;' %}
+        {% elif key == 'appreciation_10yr' %}
+            {% set raw_display = ("%.1f%%" | format(raw)) if raw is not none else '&mdash;' %}
+        {% elif key == 'operating_cost_pct' %}
+            {% set raw_display = ("%.1f%%" | format(raw)) if raw is not none else '&mdash;' %}
+        {% elif key == 'rent_to_income_pct' %}
+            {% set raw_display = ("%.1f%%" | format(raw)) if raw is not none else '&mdash;' %}
+        {% elif key == 'population_growth_pct' %}
+            {% set raw_display = ("%.2f%%" | format(raw)) if raw is not none else '&mdash;' %}
+        {% else %}
+            {% set raw_display = ("%.2f" | format(raw)) if raw is not none else '&mdash;' %}
+        {% endif %}
+
+        {# Resolve source label #}
+        {% if key == 'rent_to_price_ratio' %}
+            {% set source_label = "Zillow " + (context.get('zillow_month', '') or '') if context else 'Zillow' %}
+        {% elif key == 'job_growth_pct' %}
+            {% set source_label = "BLS QCEW" %}
+        {% elif key == 'vacancy_rate' %}
+            {% set source_label = "Census ACS " + (context.get('census_vintage', '') or '') if context else 'Census ACS' %}
+        {% elif key == 'appreciation_10yr' %}
+            {% set source_label = "Zillow ZHVI 10yr" %}
+        {% elif key == 'operating_cost_pct' %}
+            {% set source_label = "Census + Insurance lookup" %}
+        {% elif key == 'rent_to_income_pct' %}
+            {% set source_label = "Census + Zillow" %}
+        {% elif key == 'population_growth_pct' %}
+            {% set source_label = "Census ACS" %}
+        {% else %}
+            {% set source_label = "" %}
+        {% endif %}
+
         <div class="score-bar">
             <div class="bar-header">
                 <span>{{ key | replace('_', ' ') | title }}</span>
-                <span style="font-weight:600; color:{% if score_val >= 80 %}var(--green){% elif score_val >= 60 %}var(--yellow){% else %}var(--red){% endif %};">{{ score_val | round(0) | int }}</span>
+                <span style="font-size:13px; color:var(--text-muted); font-weight:400; margin:0 6px;">{{ raw_display }}</span>
+                <span style="font-weight:600; color:{{ score_hex_color }};">{{ score_val | round(0) | int }}</span>
             </div>
             <div class="bar-track">
                 <div class="bar-fill {{ bar_color }}" style="width:{{ score_val }}%;"></div>
             </div>
-            <div class="bar-note">
-                {% if scores_raw %}
-                {% set raw = scores_raw.get(key) if scores_raw.get(key) is not none else None %}
-                {% if raw is not none %}{{ "%.2f" | format(raw) }}{% endif %}
-                {% endif %}
-            </div>
+            {% if source_label %}
+            <div class="bar-note" style="color:var(--text-muted); font-size:10px; margin-top:2px;">Source: {{ source_label }}</div>
+            {% endif %}
         </div>
         {% endif %}
         {% endfor %}
     </div>
 
+    {# ── RIGHT: Market Context + Operating Costs + HUD + Section 8 ───────── #}
     <div>
-        {% if context.rent_confidence_gap_pct is not none %}
-        <div class="context-card {% if context.rent_confidence_gap_pct < 15 %}positive{% endif %}">
-            <div style="font-size:12px; font-weight:600; color:{% if context.rent_confidence_gap_pct < 15 %}var(--green){% else %}var(--yellow){% endif %}; margin-bottom:6px;">
-                Rent Confidence: {% if context.rent_confidence_gap_pct < 15 %}Strong{% else %}Moderate{% endif %}
-            </div>
-            <div style="display:flex; gap:24px; font-size:12px;">
-                <div>
-                    <div style="color:var(--text-muted);">Zillow SFR</div>
-                    <div style="color:var(--text-bright); font-weight:600; font-size:14px;">${{ "{:,.0f}".format(context.rent) }}/mo</div>
-                </div>
-                {% if context.hud_fmr %}
-                <div>
-                    <div style="color:var(--text-muted);">HUD FMR 3BR</div>
-                    <div style="color:var(--text-bright); font-weight:600; font-size:14px;">${{ "{:,.0f}".format(context.hud_fmr.br3) }}/mo</div>
-                </div>
-                {% endif %}
-                <div>
-                    <div style="color:var(--text-muted);">Gap</div>
-                    <div style="color:{% if context.rent_confidence_gap_pct < 15 %}var(--green){% else %}var(--yellow){% endif %}; font-weight:600; font-size:14px;">{{ context.rent_confidence_gap_pct | round(0) | int }}%</div>
-                </div>
-            </div>
-        </div>
-        {% endif %}
 
-        {% if context.hud_fmr %}
+        {# ── 4. Market Context (Not Scored) ────────────────────────────────── #}
         <div style="margin-bottom:20px;">
-            <div class="section-title" style="color:var(--accent); margin-bottom:8px; font-size:12px;">HUD Fair Market Rents (FY{{ context.hud_fmr.fiscal_year }})</div>
-            <div class="fmr-grid">
-                {% for br, label in [('br0', '0BR'), ('br1', '1BR'), ('br2', '2BR'), ('br3', '3BR'), ('br4', '4BR')] %}
-                <div class="fmr-card" {% if br == 'br3' %}style="border-color:#3a5a2e;"{% endif %}>
-                    <div class="label" {% if br == 'br3' %}style="color:var(--green)"{% endif %}>{{ label }}</div>
-                    <div class="value" {% if br == 'br3' %}style="color:var(--green)"{% endif %}>${{ "{:,.0f}".format(context.hud_fmr[br]) }}</div>
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-        {% endif %}
+            <div class="section-title" style="color:var(--accent); margin-bottom:12px;">Market Context (Not Scored)</div>
 
-        {% if context.section_8_ratio is not none %}
-        <div class="context-card">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <div>
-                    <div style="font-size:12px; font-weight:600;">Section 8 Viability</div>
-                    <div style="font-size:11px; color:var(--text-muted);">FMR / Market Rent Ratio</div>
-                </div>
-                <div style="text-align:right;">
-                    <div style="font-size:18px; font-weight:700; color:{% if context.section_8_ratio >= 0.85 %}var(--green){% else %}var(--red){% endif %};">{{ context.section_8_ratio }}</div>
-                    <div style="font-size:10px; color:{% if context.section_8_ratio >= 0.85 %}var(--green){% else %}var(--red){% endif %};">
-                        {% if context.section_8_ratio >= 0.85 %}&#10003; Viable{% else %}&#10007; Below threshold{% endif %}
+            {# 5-Year Appreciation card #}
+            {% if context.appreciation_5yr is not none %}
+            {% set a5 = context.appreciation_5yr %}
+            <div class="context-card" style="margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <div style="font-size:12px; font-weight:600;">5-Year Appreciation</div>
+                        <div style="font-size:10px; color:var(--text-muted);">Display only — 10yr is scored</div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div style="font-size:18px; font-weight:700; color:{% if a5 >= 0 %}var(--green){% else %}var(--red){% endif %};">
+                            {% if a5 >= 0 %}+{% endif %}{{ "%.1f" | format(a5) }}%
+                        </div>
                     </div>
                 </div>
+                <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Source: Zillow ZHVI 5yr</div>
+            </div>
+            {% endif %}
+
+            {# Small MF Stock % card #}
+            {% if context.small_mf_pct is not none %}
+            <div class="context-card" style="margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div style="font-size:12px; font-weight:600;">Small Multifamily Stock</div>
+                    <div style="font-size:16px; font-weight:700; color:var(--text-bright);">{{ "%.1f" | format(context.small_mf_pct) }}%</div>
+                </div>
+                <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Source: Census ACS</div>
+            </div>
+            {% endif %}
+
+            {# Demographics grid #}
+            <div class="metric-grid">
+                <div class="metric-card">
+                    <div class="label">Population</div>
+                    <div class="value">{{ "{:,}".format(context.population) if context.population else '&mdash;' }}</div>
+                    <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Census ACS {{ context.get('census_vintage', '') if context else '' }}</div>
+                </div>
+                <div class="metric-card">
+                    <div class="label">Median Income</div>
+                    <div class="value">{{ "${:,.0f}".format(context.median_income) if context.median_income else '&mdash;' }}</div>
+                    <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Census ACS {{ context.get('census_vintage', '') if context else '' }}</div>
+                </div>
+                <div class="metric-card">
+                    <div class="label">Renter %</div>
+                    <div class="value">{{ context.renter_pct }}%</div>
+                    <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Census ACS</div>
+                </div>
             </div>
         </div>
-        {% endif %}
 
+        {# ── 5. Operating Cost Breakdown ─────────────────────────────────── #}
         {% if context.operating_cost_breakdown %}
         <div style="margin-bottom:20px;">
             <div class="section-title" style="color:var(--accent); margin-bottom:8px; font-size:12px;">Operating Cost Breakdown</div>
@@ -133,29 +180,42 @@
                     </span>
                 </div>
             </div>
+            <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Source: Census + Insurance lookup</div>
         </div>
         {% endif %}
 
-        <div>
-            <div class="section-title" style="color:var(--accent); margin-bottom:8px; font-size:12px;">Market Context</div>
-            <div class="metric-grid">
-                <div class="metric-card">
-                    <div class="label">Population</div>
-                    <div class="value">{{ "{:,}".format(context.population) if context.population else '&mdash;' }}</div>
+        {# ── 6. HUD FMR section ──────────────────────────────────────────── #}
+        {% if context.hud_fmr %}
+        <div style="margin-bottom:20px;">
+            <div class="section-title" style="color:var(--accent); margin-bottom:8px; font-size:12px;">HUD Fair Market Rents (FY{{ context.hud_fmr.fiscal_year }})</div>
+            <div class="fmr-grid">
+                {% for br, label in [('br0', '0BR'), ('br1', '1BR'), ('br2', '2BR'), ('br3', '3BR'), ('br4', '4BR')] %}
+                <div class="fmr-card" {% if br == 'br3' %}style="border-color:#3a5a2e;"{% endif %}>
+                    <div class="label" {% if br == 'br3' %}style="color:var(--green)"{% endif %}>{{ label }}</div>
+                    <div class="value" {% if br == 'br3' %}style="color:var(--green)"{% endif %}>${{ "{:,.0f}".format(context.hud_fmr[br]) }}</div>
                 </div>
-                <div class="metric-card">
-                    <div class="label">Median Income</div>
-                    <div class="value">{{ "${:,.0f}".format(context.median_income) if context.median_income else '&mdash;' }}</div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {# ── 7. Section 8 Viability ─────────────────────────────────────── #}
+        {% if context.section_8_ratio is not none %}
+        <div class="context-card" style="margin-bottom:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <div style="font-size:12px; font-weight:600;">Section 8 Viability</div>
+                    <div style="font-size:11px; color:var(--text-muted);">FMR / Market Rent Ratio</div>
                 </div>
-                <div class="metric-card">
-                    <div class="label">Renter %</div>
-                    <div class="value">{{ context.renter_pct }}%</div>
-                </div>
-                <div class="metric-card">
-                    <div class="label">Sm. Multifamily %</div>
-                    <div class="value">{{ "%.1f" | format(context.small_mf_pct) if context.small_mf_pct else '&mdash;' }}%</div>
+                <div style="text-align:right;">
+                    <div style="font-size:18px; font-weight:700; color:{% if context.section_8_ratio >= 0.85 %}var(--green){% else %}var(--red){% endif %};">{{ context.section_8_ratio }}</div>
+                    <div style="font-size:10px; color:{% if context.section_8_ratio >= 0.85 %}var(--green){% else %}var(--red){% endif %};">
+                        {% if context.section_8_ratio >= 0.85 %}&#10003; Viable{% else %}&#10007; Below threshold{% endif %}
+                    </div>
                 </div>
             </div>
         </div>
+        {% endif %}
+
     </div>
 </div>
