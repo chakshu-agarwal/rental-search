@@ -31,6 +31,13 @@ class ZipData(Base):
     population_growth_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     operating_cost_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     small_mf_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    # Appreciation (computed from Zillow ZHVI time-series)
+    zhvi_5yr_ago: Mapped[float | None] = mapped_column(Float, nullable=True)
+    zhvi_10yr_ago: Mapped[float | None] = mapped_column(Float, nullable=True)
+    appreciation_5yr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    appreciation_10yr: Mapped[float | None] = mapped_column(Float, nullable=True)
+
     data_updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     census_vintage: Mapped[str | None] = mapped_column(String, nullable=True)
     zillow_month: Mapped[str | None] = mapped_column(String, nullable=True)
