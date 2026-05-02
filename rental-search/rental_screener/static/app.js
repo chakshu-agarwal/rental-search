@@ -40,8 +40,91 @@
         return params.toString();
     }
 
+    /** Build a param string with just weight/range settings (no page/pagination) for cross-page links */
+    function buildSettingsParams() {
+        var params = new URLSearchParams();
+        document.querySelectorAll(".weight-slider").forEach(function (slider) {
+            params.set("w_" + slider.dataset.key, slider.value);
+        });
+        document.querySelectorAll(".range-slider.range-min").forEach(function (slider) {
+            var key = slider.dataset.key;
+            var def = parseFloat(slider.dataset.default);
+            var val = parseFloat(slider.value);
+            if (Math.abs(val - def) > 0.05) params.set("r_" + key + "_min", val);
+        });
+        document.querySelectorAll(".range-slider.range-max").forEach(function (slider) {
+            var key = slider.dataset.key;
+            var def = parseFloat(slider.dataset.default);
+            var val = parseFloat(slider.value);
+            if (Math.abs(val - def) > 0.05) params.set("r_" + key + "_max", val);
+        });
+        var budgetMin = document.getElementById("budget-min");
+        var budgetMax = document.getElementById("budget-max");
+        if (budgetMin && budgetMin.value) params.set("budget_min", budgetMin.value);
+        if (budgetMax && budgetMax.value) params.set("budget_max", budgetMax.value);
+        var minComp = document.getElementById("min-completeness");
+        if (minComp) params.set("min_completeness", minComp.value);
+        var excluded = [];
+        document.querySelectorAll('input[name="exclude_state"]:checked').forEach(function (cb) {
+            excluded.push(cb.value);
+        });
+        if (excluded.length > 0) params.set("exclude_states", excluded.join(","));
+        return params.toString();
+    }
+
+    /** Update the browser URL and map link to reflect current settings */
+    function syncURL() {
+        var settingsStr = buildSettingsParams();
+        var newUrl = window.location.pathname + (settingsStr ? "?" + settingsStr : "");
+        history.replaceState(null, "", newUrl);
+        // Update map link if present
+        var mapLink = document.getElementById("map-link");
+        if (mapLink) mapLink.href = "/map?" + settingsStr;
+    }
+
+    /** Read URL params on page load and apply to sliders */
+    function restoreFromURL() {
+        var params = new URLSearchParams(window.location.search);
+        // Weight sliders
+        document.querySelectorAll(".weight-slider").forEach(function (slider) {
+            var key = slider.dataset.key;
+            var val = params.get("w_" + key);
+            if (val !== null) {
+                slider.value = val;
+                var badge = document.getElementById("badge-" + key);
+                if (badge) badge.textContent = "W: " + val;
+            }
+        });
+        // Range sliders
+        document.querySelectorAll(".range-slider.range-min").forEach(function (slider) {
+            var val = params.get("r_" + slider.dataset.key + "_min");
+            if (val !== null) slider.value = val;
+        });
+        document.querySelectorAll(".range-slider.range-max").forEach(function (slider) {
+            var val = params.get("r_" + slider.dataset.key + "_max");
+            if (val !== null) slider.value = val;
+        });
+        // Budget
+        var budgetMin = document.getElementById("budget-min");
+        var budgetMax = document.getElementById("budget-max");
+        if (budgetMin && params.get("budget_min")) budgetMin.value = params.get("budget_min");
+        if (budgetMax && params.get("budget_max")) budgetMax.value = params.get("budget_max");
+        // Min completeness
+        var minComp = document.getElementById("min-completeness");
+        if (minComp && params.get("min_completeness")) minComp.value = params.get("min_completeness");
+        // State exclusions
+        if (params.get("exclude_states")) {
+            var excluded = params.get("exclude_states").split(",");
+            document.querySelectorAll('input[name="exclude_state"]').forEach(function (cb) {
+                cb.checked = excluded.indexOf(cb.value) !== -1;
+            });
+            window.updateExclusions && window.updateExclusions();
+        }
+    }
+
     function triggerRescore(page) {
         currentPage = page || 1;
+        syncURL();
         var url = "/api/scores?" + buildQueryString(currentPage);
         htmx.ajax("GET", url, { target: "#results-target", swap: "innerHTML" });
     }
@@ -236,6 +319,7 @@
     }
 
     document.addEventListener("DOMContentLoaded", function () {
+        restoreFromURL(); // Apply URL params to sliders BEFORE attaching listeners
         initSliders();
         initBudget();
         initExclusions();
@@ -245,5 +329,7 @@
         initReset();
         initRangeSliders();
         initSortableHeaders();
+        // If URL had custom params, rescore with them
+        if (window.location.search) triggerRescore(1);
     });
 })();

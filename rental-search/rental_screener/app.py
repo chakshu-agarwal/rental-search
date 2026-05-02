@@ -416,7 +416,7 @@ def map_view(request: Request):
 
 
 @app.get("/api/map-data")
-def get_map_data(session: Session = Depends(get_db)):
+def get_map_data(request: Request, session: Session = Depends(get_db)):
     """Return ZIP coordinates + composite scores for the map.
 
     Only includes continental US ZIPs with all 7 scored variables populated.
@@ -442,8 +442,10 @@ def get_map_data(session: Session = Depends(get_db)):
     excluded = _get_excluded_states(session)
     zips = session.query(ZipData).filter(~ZipData.state.in_(excluded)).all()
 
-    # Default weights for scoring
-    weights = {v["key"]: v["default_weight"] for v in SCORING_VARIABLES}
+    # Use custom weights/ranges from URL params if provided, otherwise defaults
+    params = dict(request.query_params)
+    weights = _parse_weights(params)
+    ranges = _parse_ranges(params)
     fmr_lookup = _build_fmr_lookup(session)
 
     results = []
@@ -454,7 +456,7 @@ def get_map_data(session: Session = Depends(get_db)):
 
         fmr = fmr_lookup.get(z.zip_code)
         data_dict = _zip_to_data_dict(z, fmr)
-        score_result = score_zip(data_dict, weights)
+        score_result = score_zip(data_dict, weights, ranges)
 
         # Only include ZIPs with all 7 scored variables
         if _completeness_count(score_result["data_completeness"]) < 7:
