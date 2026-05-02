@@ -156,6 +156,19 @@
             <option value="census">Census only</option>
         </select>
     </div>
+    <span style="color:var(--border, #333);">|</span>
+    <div style="display:flex; align-items:center; gap:6px;">
+        <span style="font-size:11px; color:var(--text-muted, #888);">Min Score:</span>
+        <input type="number" id="f-min-score-map" placeholder="70" style="background:var(--bg-input, #0f1629); border:1px solid var(--border, #333); border-radius:4px; padding:3px 6px; color:var(--text-bright, #fff); font-size:11px; width:45px;" />
+    </div>
+    <div style="display:flex; align-items:center; gap:6px;">
+        <span style="font-size:11px; color:var(--text-muted, #888);">Min R/P%:</span>
+        <input type="number" id="f-min-rtp-map" step="0.1" placeholder="0.7" style="background:var(--bg-input, #0f1629); border:1px solid var(--border, #333); border-radius:4px; padding:3px 6px; color:var(--text-bright, #fff); font-size:11px; width:45px;" />
+    </div>
+    <div style="display:flex; align-items:center; gap:6px;">
+        <span style="font-size:11px; color:var(--text-muted, #888);">Max Vac%:</span>
+        <input type="number" id="f-max-vacancy-map" step="0.5" placeholder="8" style="background:var(--bg-input, #0f1629); border:1px solid var(--border, #333); border-radius:4px; padding:3px 6px; color:var(--text-bright, #fff); font-size:11px; width:45px;" />
+    </div>
     <div class="spacer"></div>
     <span id="map-stats">Loading map data...</span>
 </div>
@@ -290,12 +303,20 @@
         var filter = document.getElementById('rtp-filter').value;
         var zoom = map.getZoom();
 
-        // Filter by rtp_source
+        // Read hard filter values
+        var minScore = parseFloat(document.getElementById('f-min-score-map').value) || 0;
+        var minRtp = parseFloat(document.getElementById('f-min-rtp-map').value) || 0;
+        var maxVac = parseFloat(document.getElementById('f-max-vacancy-map').value) || Infinity;
+
+        // Apply all filters
         var filtered = allMapData.filter(function (z) {
             if (z.composite_score === null) return false;
-            if (filter === 'zillow') return z.rtp_source === 'zillow';
-            if (filter === 'census') return z.rtp_source === 'census';
-            return true; // 'all'
+            if (filter === 'zillow' && z.rtp_source !== 'zillow') return false;
+            if (filter === 'census' && z.rtp_source !== 'census') return false;
+            if (minScore > 0 && z.composite_score < minScore) return false;
+            if (minRtp > 0 && (z.rtp === null || z.rtp < minRtp)) return false;
+            if (maxVac < Infinity && (z.vacancy === null || z.vacancy > maxVac)) return false;
+            return true;
         });
 
         // Zoom-based performance: top N at low zoom
@@ -332,6 +353,16 @@
     // Re-render on zoom or filter change
     map.on('zoomend', rebuildLayers);
     document.getElementById('rtp-filter').addEventListener('change', rebuildLayers);
+    ['f-min-score-map', 'f-min-rtp-map', 'f-max-vacancy-map'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', rebuildLayers);
+    });
+
+    // Restore filter values from URL params
+    var urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('f_min_score')) document.getElementById('f-min-score-map').value = urlParams.get('f_min_score');
+    if (urlParams.get('f_min_rtp')) document.getElementById('f-min-rtp-map').value = urlParams.get('f_min_rtp');
+    if (urlParams.get('f_max_vacancy')) document.getElementById('f-max-vacancy-map').value = urlParams.get('f_max_vacancy');
 
     // Close panel on map click
     map.on('click', function () {
