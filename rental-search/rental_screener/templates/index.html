@@ -18,25 +18,41 @@
         <span style="color:var(--text-muted); font-size:12px;">Min data:</span>
         <select id="min-completeness" style="background:var(--bg-input); border:1px solid var(--border); border-radius:6px; padding:4px 8px; color:var(--text-bright); font-size:12px;">
             <option value="0">Any</option>
-            <option value="2">2/6</option>
-            <option value="3">3/6</option>
-            <option value="4" selected>4/6</option>
-            <option value="5">5/6</option>
-            <option value="6">6/6</option>
+            <option value="3">3/7</option>
+            <option value="4" selected>4/7</option>
+            <option value="5">5/7</option>
+            <option value="6">6/7</option>
+            <option value="7">7/7</option>
         </select>
     </div>
     <a href="/map" style="color:var(--accent); font-size:12px; text-decoration:none;">Map</a>
 </div>
 
 <div class="exclusion-bar" id="exclusion-bar">
-    <span style="color:var(--text-muted); font-size:11px;">Exclude:</span>
-    {% for state in ["CA", "NY", "OR", "NJ", "MD", "DC", "MN", "ME"] %}
-    <label>
-        <input type="checkbox" name="exclude_state" value="{{ state }}"
-               {% if state in excluded_states %}checked{% endif %} />
-        {{ state }}
-    </label>
-    {% endfor %}
+    <span style="color:var(--text-muted); font-size:11px;">Exclude states:</span>
+    <div style="position:relative; display:inline-block;">
+        <button id="state-exclude-btn" onclick="document.getElementById('state-exclude-dropdown').classList.toggle('active')"
+                style="background:var(--bg-input); border:1px solid var(--border); border-radius:6px; padding:4px 10px; color:var(--text-bright); font-size:11px; cursor:pointer;">
+            <span id="state-exclude-label">{{ excluded_states | reject('in', non_continental) | list | length }} states excluded</span> &#9660;
+        </button>
+        <div id="state-exclude-dropdown" style="display:none; position:absolute; top:100%; left:0; z-index:100; background:var(--bg-card); border:1px solid var(--border); border-radius:8px; padding:8px; width:320px; max-height:300px; overflow-y:auto; margin-top:4px; box-shadow:0 4px 16px rgba(0,0,0,0.5);">
+            <div style="display:flex; gap:8px; margin-bottom:8px; font-size:10px;">
+                <button onclick="document.querySelectorAll('input[name=exclude_state]').forEach(function(c){c.checked=true}); updateExclusions();" style="background:var(--accent-bg); color:var(--accent); border:1px solid var(--border); border-radius:4px; padding:2px 8px; cursor:pointer; font-size:10px;">Select All</button>
+                <button onclick="document.querySelectorAll('input[name=exclude_state]').forEach(function(c){c.checked=false}); updateExclusions();" style="background:var(--accent-bg); color:var(--accent); border:1px solid var(--border); border-radius:4px; padding:2px 8px; cursor:pointer; font-size:10px;">Clear All</button>
+            </div>
+            <div style="column-count:3; font-size:11px;">
+            {% for state in all_states | sort %}
+            <label style="display:flex; align-items:center; gap:4px; margin-bottom:2px; cursor:pointer; color:{% if state in excluded_states %}var(--red){% else %}var(--text){% endif %};">
+                <input type="checkbox" name="exclude_state" value="{{ state }}"
+                       {% if state in excluded_states %}checked{% endif %}
+                       style="accent-color:var(--red);" onchange="updateExclusions()" />
+                {{ state }}
+            </label>
+            {% endfor %}
+            </div>
+        </div>
+    </div>
+    <span style="font-size:11px; color:var(--text-muted); margin-left:8px;">Default: CA, NY, OR, NJ, MD, DC, MN, ME (rent control)</span>
     <div style="flex:1"></div>
     <span style="font-size:11px; color:var(--text-muted);" id="zip-count">{{ count }} ZIPs</span>
 </div>

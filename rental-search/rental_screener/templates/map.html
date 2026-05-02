@@ -147,6 +147,14 @@
 <div class="top-bar">
     <a href="/" class="logo">Rental Screener</a>
     <a href="/screener" class="nav-link">Screener</a>
+    <div style="display:flex; align-items:center; gap:6px; margin-left:16px;">
+        <span style="font-size:12px; color:var(--text-muted, #888);">R/P Source:</span>
+        <select id="rtp-filter" style="background:var(--bg-input, #0f1629); border:1px solid var(--border, #333); border-radius:6px; padding:4px 8px; color:var(--text-bright, #fff); font-size:12px;">
+            <option value="all" selected>All</option>
+            <option value="zillow">Zillow only</option>
+            <option value="census">Census only</option>
+        </select>
+    </div>
     <div class="spacer"></div>
     <span id="map-stats">Loading map data...</span>
 </div>
@@ -235,111 +243,90 @@
     }
 
     // ── Marker layers ───────────────────────────────────────────────────────
-    var scoredLayer   = L.layerGroup();  // ZIPs with composite_score
-    var unscoredLayer = L.layerGroup();  // ZIPs without composite_score
+    var scoredLayer = L.layerGroup().addTo(map);
+    var allMapData = []; // raw data from API
 
-    // Track all scored markers for zoom-based filtering
-    var allScoredMarkers = []; // [{score, lat, lng, marker}]
+    var ZOOM_FULL = 6;
+    var TOP_N_LOW = 1000;
 
-    var ZOOM_FULL   = 6;    // show all dots at this zoom and above
-    var TOP_N_LOW   = 1000; // show top N at lower zooms
+    function createMarker(z) {
+        var color = scoreColor(z.composite_score);
+        if (!color) return null;
+
+        var marker = L.circleMarker([z.lat, z.lng], {
+            radius: 5,
+            fillColor: color,
+            fillOpacity: 0.8,
+            color: color,
+            weight: 1,
+            opacity: 0.9
+        });
+
+        var sourceTag = z.rtp_source === 'census' ? ' (Census)' : '';
+        marker.bindTooltip(
+            '<div class="map-tooltip">' +
+            '<b>' + z.zip + '</b> ' + (z.city || '') + ', ' + z.state + '<br>' +
+            'Score: <b>' + (z.composite_score !== null ? z.composite_score.toFixed(1) : 'N/A') + '</b><br>' +
+            (z.rtp ? 'R/P: ' + z.rtp.toFixed(2) + '%' + sourceTag + '<br>' : '') +
+            (z.rent ? 'Rent: $' + Math.round(z.rent).toLocaleString() + '/mo<br>' : '') +
+            (z.value ? 'Value: $' + Math.round(z.value).toLocaleString() : '') +
+            '</div>',
+            { sticky: true, opacity: 0.95 }
+        );
+
+        marker.on('click', function () { openPanel(z.zip); });
+        marker._zipData = z; // store for filtering
+        return marker;
+    }
 
     function rebuildLayers() {
-        var zoom = map.getZoom();
         scoredLayer.clearLayers();
 
-        var showAll = zoom >= ZOOM_FULL;
+        var filter = document.getElementById('rtp-filter').value;
+        var zoom = map.getZoom();
 
-        var toShow;
-        if (showAll) {
-            toShow = allScoredMarkers;
-        } else {
-            // top 1000 by score descending
-            var sorted = allScoredMarkers.slice().sort(function (a, b) { return b.score - a.score; });
-            toShow = sorted.slice(0, TOP_N_LOW);
+        // Filter by rtp_source
+        var filtered = allMapData.filter(function (z) {
+            if (z.composite_score === null) return false;
+            if (filter === 'zillow') return z.rtp_source === 'zillow';
+            if (filter === 'census') return z.rtp_source === 'census';
+            return true; // 'all'
+        });
+
+        // Zoom-based performance: top N at low zoom
+        if (zoom < ZOOM_FULL && filtered.length > TOP_N_LOW) {
+            filtered.sort(function (a, b) { return b.composite_score - a.composite_score; });
+            filtered = filtered.slice(0, TOP_N_LOW);
         }
 
-        toShow.forEach(function (item) {
-            scoredLayer.addLayer(item.marker);
+        filtered.forEach(function (z) {
+            var m = createMarker(z);
+            if (m) scoredLayer.addLayer(m);
         });
+
+        // Update stats
+        var sourceLabel = filter === 'all' ? '' : ' (' + filter + ' R/P only)';
+        document.getElementById('map-stats').textContent =
+            filtered.length.toLocaleString() + ' ZIPs shown' + sourceLabel;
     }
 
     // ── Fetch & render ──────────────────────────────────────────────────────
     fetch('/api/map-data')
         .then(function (r) { return r.json(); })
         .then(function (data) {
-            var scoredCount   = 0;
-            var unscoredCount = 0;
-
-            data.forEach(function (z) {
-                var color = scoreColor(z.composite_score);
-
-                if (color === null) {
-                    // No score — gray unscored dot
-                    unscoredCount++;
-                    L.circleMarker([z.lat, z.lng], {
-                        radius: 3,
-                        fillColor: '#555',
-                        fillOpacity: 0.15,
-                        stroke: false
-                    }).addTo(unscoredLayer);
-                    return;
-                }
-
-                // Scored marker
-                scoredCount++;
-                var marker = L.circleMarker([z.lat, z.lng], {
-                    radius: 5,
-                    fillColor: color,
-                    fillOpacity: 0.8,
-                    color: color,
-                    weight: 1,
-                    opacity: 0.9
-                });
-
-                var scoreLabel = z.composite_score !== null
-                    ? z.composite_score.toFixed(1)
-                    : 'N/A';
-
-                marker.bindTooltip(
-                    '<div class="map-tooltip">' +
-                    '<b>' + z.zip + '</b> ' + (z.city || '') + ', ' + z.state + '<br>' +
-                    'Score: <b>' + scoreLabel + '</b><br>' +
-                    (z.rtp  ? 'R/P: '    + z.rtp.toFixed(2)               + '%<br>' : '') +
-                    (z.rent ? 'Rent: $'  + Math.round(z.rent).toLocaleString()  + '/mo<br>' : '') +
-                    (z.value? 'Value: $' + Math.round(z.value).toLocaleString() : '') +
-                    '</div>',
-                    { sticky: true, opacity: 0.95 }
-                );
-
-                marker.on('click', function () {
-                    openPanel(z.zip);
-                });
-
-                allScoredMarkers.push({ score: z.composite_score, lat: z.lat, lng: z.lng, marker: marker });
-            });
-
-            // Add unscored layer (always visible, underneath)
-            unscoredLayer.addTo(map);
-
-            // Initial render of scored layer
-            scoredLayer.addTo(map);
+            allMapData = data;
             rebuildLayers();
-
-            // Update header stats
-            document.getElementById('map-stats').textContent =
-                'Showing ' + scoredCount.toLocaleString() +
-                ' ZIPs with complete data for all 7 scored variables';
         })
         .catch(function (err) {
             document.getElementById('map-stats').textContent = 'Error loading map data.';
             console.error('Map data fetch error:', err);
         });
 
-    // Re-render on zoom change for performance
+    // Re-render on zoom or filter change
     map.on('zoomend', rebuildLayers);
+    document.getElementById('rtp-filter').addEventListener('change', rebuildLayers);
 
-    // Close panel on map click (but not marker click)
+    // Close panel on map click
     map.on('click', function () {
         if (panelOpen) closePanel();
     });

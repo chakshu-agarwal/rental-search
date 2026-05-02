@@ -74,10 +74,34 @@
         });
     }
 
+    // Expose globally for inline onclick in state dropdown
+    window.updateExclusions = function() {
+        var count = document.querySelectorAll('input[name="exclude_state"]:checked').length;
+        var label = document.getElementById("state-exclude-label");
+        if (label) label.textContent = count + " states excluded";
+        triggerRescore(1);
+    };
+
     function initExclusions() {
-        document.querySelectorAll('input[name="exclude_state"]').forEach(function (cb) {
-            cb.addEventListener("change", function() { triggerRescore(1); });
+        // Close dropdown when clicking outside
+        document.addEventListener("click", function(e) {
+            var dropdown = document.getElementById("state-exclude-dropdown");
+            var btn = document.getElementById("state-exclude-btn");
+            if (dropdown && btn && !dropdown.contains(e.target) && !btn.contains(e.target)) {
+                dropdown.classList.remove("active");
+                dropdown.style.display = "none";
+            }
         });
+        // Toggle dropdown
+        var btn = document.getElementById("state-exclude-btn");
+        if (btn) {
+            btn.addEventListener("click", function(e) {
+                e.stopPropagation();
+                var dropdown = document.getElementById("state-exclude-dropdown");
+                var isVisible = dropdown.style.display !== "none";
+                dropdown.style.display = isVisible ? "none" : "block";
+            });
+        }
     }
 
     function initCompleteness() {

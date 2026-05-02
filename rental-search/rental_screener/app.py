@@ -209,13 +209,21 @@ def screener(request: Request, session: Session = Depends(get_db)):
     all_excluded = session.query(StateRegulation).filter(StateRegulation.is_excluded == True).all()
     pipeline_runs = _get_pipeline_freshness(session)
 
+    # Get all unique states in the data (excluding non-continental)
+    all_states = sorted({
+        r[0] for r in session.query(ZipData.state).distinct().all()
+        if r[0] and r[0] not in NON_CONTINENTAL_STATES
+    })
+
     return templates.TemplateResponse(
         request,
         "index.html",
         {
             "results": page_results,
             "variables": SCORING_VARIABLES,
-            "excluded_states": {r.state_code for r in all_excluded},
+            "excluded_states": {r.state_code for r in all_excluded} | NON_CONTINENTAL_STATES,
+            "non_continental": NON_CONTINENTAL_STATES,
+            "all_states": all_states,
             "count": len(results),
             "page": 1,
             "page_size": page_size,
@@ -232,7 +240,7 @@ def get_scores(
     budget_min: float | None = Query(None),
     budget_max: float | None = Query(None),
     exclude_states: str | None = Query(None),
-    min_completeness: int = Query(4, ge=0, le=6),
+    min_completeness: int = Query(4, ge=0, le=7),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=10, le=200),
     session: Session = Depends(get_db),
@@ -460,6 +468,7 @@ def get_map_data(session: Session = Depends(get_db)):
             "city": z.city,
             "composite_score": score_result["composite_score"],
             "rtp": round(z.rent_to_price_ratio, 3) if z.rent_to_price_ratio else None,
+            "rtp_source": z.rtp_source,
             "rent": z.zillow_rent,
             "value": z.zillow_home_value,
         })
