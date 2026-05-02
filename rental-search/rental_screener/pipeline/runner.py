@@ -21,7 +21,10 @@ from rental_screener.pipeline.crosswalk import download_crosswalk, load_crosswal
 from rental_screener.pipeline.zillow import download_zillow_csv, load_zillow, ZORI_URL, ZHVI_URL
 from rental_screener.pipeline.census import fetch_census_state, parse_census_response, load_census, STATE_FIPS
 from rental_screener.pipeline.bls import download_bls, parse_bls_csv, load_bls
-from rental_screener.pipeline.hud import fetch_hud_state, parse_hud_response, load_hud, STATE_CODES
+from rental_screener.pipeline.hud import (
+    fetch_hud_state, fetch_hud_metro, parse_state_response, parse_metro_response,
+    load_hud, load_county_fmr_via_crosswalk, STATE_CODES,
+)
 from rental_screener.pipeline.insurance import load_insurance
 from rental_screener.pipeline.regulations import load_regulations
 from rental_screener.pipeline.merge import compute_derived_ratios
@@ -135,17 +138,41 @@ def _run_hud(session: Session, hud_token: str | None = None, **kwargs) -> dict:
     if not hud_token:
         raise ValueError("HUD API token required. Set HUD_API_TOKEN in .env")
 
-    total = 0
+    import time
+    total_zip = 0
+    total_county = 0
+    all_county_records = []
+
     for state in STATE_CODES:
         try:
+            print(f"[hud] Fetching state {state}...")
             raw = fetch_hud_state(hud_token, state)
-            records = parse_hud_response(raw)
-            stats = load_hud(session, records)
-            total += stats["records_processed"]
+            small_area_metros, county_records = parse_state_response(raw)
+            all_county_records.extend(county_records)
+            time.sleep(1)  # Rate limiting
+
+            # Fetch ZIP-level FMR for small-area metros
+            for metro in small_area_metros:
+                try:
+                    metro_raw = fetch_hud_metro(hud_token, metro["code"])
+                    zip_records = parse_metro_response(metro_raw)
+                    if zip_records:
+                        stats = load_hud(session, zip_records)
+                        total_zip += stats["records_processed"]
+                    time.sleep(1)  # Rate limiting
+                except Exception as e:
+                    print(f"[hud] Metro {metro['code']} ({metro['name']}) failed: {e}")
+
         except Exception as e:
             print(f"[hud] State {state} failed: {e}")
 
-    return {"records_processed": total}
+    # Map county-level FMR to ZIPs via crosswalk (for ZIPs without direct FMR)
+    print(f"[hud] Mapping {len(all_county_records)} county FMR records to ZIPs...")
+    county_stats = load_county_fmr_via_crosswalk(session, all_county_records)
+    total_county = county_stats["records_processed"]
+
+    print(f"[hud] Done: {total_zip} ZIP-level + {total_county} county-mapped = {total_zip + total_county} total")
+    return {"records_processed": total_zip + total_county}
 
 
 def _run_insurance(session: Session, **kwargs) -> dict:
