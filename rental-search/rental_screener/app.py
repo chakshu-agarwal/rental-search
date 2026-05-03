@@ -148,6 +148,100 @@ def _get_pipeline_freshness(session: Session) -> list:
     )
 
 
+def _build_market_health(z: ZipData, score_result: dict, renter_pct: float | None) -> dict:
+    """Build Market Health narrative from composite score + Redfin context.
+
+    Not a separate scoring system — explains the composite score in plain language
+    and adds real-time Redfin market context.
+    """
+    composite = score_result["composite_score"]
+    scores = score_result["scores"]
+
+    if composite is None:
+        return {"summary": "Insufficient data to assess market health."}
+
+    # Determine label
+    if composite >= 80:
+        label = "Strong Candidate"
+    elif composite >= 60:
+        label = "Moderate Potential"
+    else:
+        label = "Below Target"
+
+    # Find top strengths and weaknesses from individual scores
+    scored_items = [(k, v) for k, v in scores.items() if v is not None]
+    scored_items.sort(key=lambda x: x[1], reverse=True)
+
+    # Variable labels for narrative
+    var_labels = {
+        "rent_to_price_ratio": "cash flow (R/P ratio)",
+        "job_growth_pct": "job growth",
+        "vacancy_rate": "rental vacancy",
+        "appreciation_10yr": "10-year appreciation",
+        "operating_cost_pct": "operating costs",
+        "rent_to_income_pct": "rent affordability",
+        "population_growth_pct": "population growth",
+    }
+
+    parts = []
+
+    # Mention top 2-3 strengths
+    strengths = [var_labels.get(k, k) for k, v in scored_items[:3] if v >= 70]
+    if strengths:
+        parts.append(f"Strong on {', '.join(strengths)}.")
+
+    # Mention weaknesses (score < 40)
+    weaknesses = [(var_labels.get(k, k), v) for k, v in scored_items if v < 40]
+    if weaknesses:
+        weak_names = [w[0] for w in weaknesses[:2]]
+        parts.append(f"Watch: weak {', '.join(weak_names)}.")
+
+    # Renter % context
+    if renter_pct:
+        if renter_pct >= 50:
+            parts.append(f"Renter-heavy area ({renter_pct:.0f}%) — established rental market but many competing landlords.")
+        elif renter_pct <= 30:
+            parts.append(f"Owner-dominant area ({renter_pct:.0f}% renter) — your rental would be scarce, giving pricing power.")
+        else:
+            parts.append(f"Balanced renter mix ({renter_pct:.0f}%).")
+
+    # Redfin real-time context
+    redfin_parts = []
+    if z.redfin_dom is not None:
+        if z.redfin_dom < 20:
+            redfin_parts.append(f"homes sell fast ({z.redfin_dom} days)")
+        elif z.redfin_dom > 60:
+            redfin_parts.append(f"homes sit long ({z.redfin_dom} days on market)")
+        else:
+            redfin_parts.append(f"homes take {z.redfin_dom} days to sell")
+
+    if z.redfin_months_supply is not None:
+        if z.redfin_months_supply < 3:
+            redfin_parts.append("tight supply")
+        elif z.redfin_months_supply > 6:
+            redfin_parts.append(f"{z.redfin_months_supply:.1f} months supply (buyer's market)")
+
+    if z.redfin_sale_to_list is not None:
+        if z.redfin_sale_to_list > 1.0:
+            redfin_parts.append(f"selling above asking ({z.redfin_sale_to_list:.0%})")
+        elif z.redfin_sale_to_list < 0.95:
+            redfin_parts.append(f"selling below asking ({z.redfin_sale_to_list:.0%})")
+
+    if redfin_parts:
+        parts.append("Current market: " + ", ".join(redfin_parts) + ".")
+
+    # Flag divergence between Census (lagging) and Redfin (current)
+    if z.rental_vacancy_rate is not None and z.redfin_months_supply is not None:
+        if z.rental_vacancy_rate < 5 and z.redfin_months_supply > 6:
+            parts.append("Note: Census (2020-2024 avg) shows low rental vacancy, but current sales market indicates softening. Recent shift possible.")
+        elif z.rental_vacancy_rate > 10 and z.redfin_months_supply < 3:
+            parts.append("Note: Census shows high vacancy, but current sales market is hot. Market may be recovering.")
+
+    summary = " ".join(parts) if parts else f"Score {composite:.0f} — limited context available."
+
+    return {"summary": summary, "label": label}
+
+
 # --- Routes ---
 
 
@@ -391,6 +485,29 @@ def get_zip_detail(
             "maintenance": round(best_home_value * 0.01, 2),
         }
 
+    # Build Market Health narrative
+    market_health = _build_market_health(z, score_result, renter_pct)
+
+    # Get property type breakdowns from Redfin
+    from rental_screener.models import RedfenPropertyType
+    property_types = (
+        session.query(RedfenPropertyType)
+        .filter_by(zip_code=code)
+        .all()
+    )
+    pt_list = [
+        {
+            "type": pt.property_type,
+            "sale_price": pt.median_sale_price,
+            "list_price": pt.median_list_price,
+            "dom": pt.median_dom,
+            "homes_sold": pt.homes_sold,
+            "appreciation_5yr": pt.appreciation_5yr,
+            "appreciation_10yr": pt.appreciation_10yr,
+        }
+        for pt in property_types
+    ] if property_types else []
+
     response_data = {
         "zip_code": z.zip_code,
         "city": z.city,
@@ -400,21 +517,33 @@ def get_zip_detail(
         "data_completeness": score_result["data_completeness"],
         "scores_raw": data_dict,
         "context": {
-            "price": z.zillow_home_value or z.median_home_value,
+            "price": z.redfin_sale_price or z.zillow_home_value or z.median_home_value,
+            "price_source": z.price_source,
+            "redfin_sale_price": z.redfin_sale_price,
+            "zillow_home_value": z.zillow_home_value,
             "rent": z.zillow_rent or z.median_rent,
+            "rtp_source": z.rtp_source,
             "median_income": z.median_income,
             "renter_pct": round(renter_pct, 1) if renter_pct else None,
             "population": z.population,
             "small_mf_pct": z.small_mf_pct,
             "appreciation_5yr": round(z.appreciation_5yr, 2) if z.appreciation_5yr else None,
             "appreciation_10yr": round(z.appreciation_10yr, 2) if z.appreciation_10yr else None,
-            "rtp_source": z.rtp_source,
+            "rental_vacancy_rate": round(z.rental_vacancy_rate, 1) if z.rental_vacancy_rate else None,
+            "vacancy_rate": round(z.vacancy_rate, 1) if z.vacancy_rate else None,
             "zillow_month": z.zillow_month,
             "census_vintage": z.census_vintage,
+            "redfin_dom": z.redfin_dom,
+            "redfin_months_supply": z.redfin_months_supply,
+            "redfin_sale_to_list": z.redfin_sale_to_list,
+            "redfin_inventory": z.redfin_inventory,
+            "redfin_period": z.redfin_period,
             "hud_fmr": fmr_dict,
             "rent_confidence_gap_pct": round(rent_confidence, 1) if rent_confidence else None,
             "section_8_ratio": round(section_8_ratio, 2) if section_8_ratio else None,
             "operating_cost_breakdown": op_breakdown,
+            "market_health": market_health,
+            "property_types": pt_list,
         },
     }
 
