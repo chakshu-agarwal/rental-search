@@ -149,6 +149,17 @@ def _get_pipeline_freshness(session: Session) -> list:
     )
 
 
+def _apply_market_size_filter(query, market_size: str = "standard"):
+    """Apply minimum market size filter to a ZipData query."""
+    if market_size == "standard":
+        query = query.filter(
+            (ZipData.redfin_homes_sold != None) & (ZipData.redfin_homes_sold >= 5),
+            (ZipData.renter_occupied != None) & (ZipData.renter_occupied >= 200),
+            (ZipData.population != None) & (ZipData.population >= 5000),
+        )
+    return query
+
+
 def _build_market_health(z: ZipData, score_result: dict, renter_pct: float | None) -> dict:
     """Build Market Health narrative from composite score + Redfin context.
 
@@ -266,6 +277,12 @@ def _build_market_health(z: ZipData, score_result: dict, renter_pct: float | Non
         elif z.rental_vacancy_rate > 10 and z.redfin_months_supply < 3:
             parts.append("Note: Census shows high vacancy, but current sales market is hot. Market may be recovering.")
 
+    # Thin market warning
+    if z.redfin_homes_sold is not None and z.redfin_homes_sold < 10:
+        parts.append(f"Caution: Only {z.redfin_homes_sold} home sales recorded in this 90-day period — median price based on thin data. Verify pricing with local agents.")
+    elif z.redfin_homes_sold is None or z.redfin_sale_price is None:
+        parts.append("Note: No Redfin sales data available. Price based on Zillow model estimate, which may not reflect current market conditions.")
+
     summary = " ".join(parts) if parts else f"Score {composite:.0f} — limited context available."
 
     return {"summary": summary, "label": label}
@@ -305,10 +322,12 @@ def homepage(request: Request, session: Session = Depends(get_db)):
 
 @app.get("/screener", response_class=HTMLResponse)
 def screener(request: Request, session: Session = Depends(get_db)):
-    """Render the screener page with initial scored data (page 1, min completeness 4)."""
+    """Render the screener page with initial scored data."""
     weights = {v["key"]: v["default_weight"] for v in SCORING_VARIABLES}
     excluded = _get_excluded_states(session)
-    zips = session.query(ZipData).filter(~ZipData.state.in_(excluded)).all()
+    query = session.query(ZipData).filter(~ZipData.state.in_(excluded))
+    query = _apply_market_size_filter(query, "standard")
+    zips = query.all()
     fmr_lookup = _build_fmr_lookup(session)
 
     results = []
@@ -369,6 +388,7 @@ def get_scores(
     f_min_score: float | None = Query(None),
     f_min_rtp: float | None = Query(None),
     f_max_vacancy: float | None = Query(None),
+    market_size: str = Query("standard"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=10, le=200),
     session: Session = Depends(get_db),
@@ -387,6 +407,9 @@ def get_scores(
         # Default: exclude regulatory states
         excluded = _get_excluded_states(session)
         query = query.filter(~ZipData.state.in_(excluded))
+
+    # Market size filter
+    query = _apply_market_size_filter(query, market_size)
 
     if budget_min is not None:
         query = query.filter(
@@ -614,9 +637,12 @@ def get_map_data(request: Request, session: Session = Depends(get_db)):
             if z and lat and lng:
                 coord_lookup[z] = (float(lat), float(lng))
 
-    # Query continental US ZIPs only
+    # Query continental US ZIPs with market size filter
     excluded = _get_excluded_states(session)
-    zips = session.query(ZipData).filter(~ZipData.state.in_(excluded)).all()
+    query = session.query(ZipData).filter(~ZipData.state.in_(excluded))
+    market_size = dict(request.query_params).get("market_size", "standard")
+    query = _apply_market_size_filter(query, market_size)
+    zips = query.all()
 
     # Use custom weights/ranges from URL params if provided, otherwise defaults
     params = dict(request.query_params)

@@ -74,7 +74,7 @@ def client(test_db):
 
 class TestScoresEndpoint:
     def test_returns_ranked_zips(self, client):
-        resp = client.get("/api/scores")
+        resp = client.get("/api/scores?market_size=none")
         assert resp.status_code == 200
         data = resp.json()
         assert "results" in data
@@ -83,26 +83,26 @@ class TestScoresEndpoint:
         assert scores == sorted(scores, reverse=True)
 
     def test_excluded_states_filtered(self, client):
-        resp = client.get("/api/scores")
+        resp = client.get("/api/scores?market_size=none")
         data = resp.json()
         states = {r["state"] for r in data["results"]}
         assert "NY" not in states
 
     def test_custom_weights(self, client):
-        resp = client.get("/api/scores?w_rent_to_price_ratio=50&w_job_growth_pct=50&w_vacancy_rate=0&w_operating_cost_pct=0&w_rent_to_income_pct=0&w_population_growth_pct=0&min_completeness=0")
+        resp = client.get("/api/scores?w_rent_to_price_ratio=50&w_job_growth_pct=50&w_vacancy_rate=0&w_operating_cost_pct=0&w_rent_to_income_pct=0&w_population_growth_pct=0&min_completeness=0&market_size=none")
         assert resp.status_code == 200
         data = resp.json()
         assert len(data["results"]) > 0
 
     def test_budget_filter(self, client):
-        resp = client.get("/api/scores?budget_min=50000&budget_max=100000")
+        resp = client.get("/api/scores?budget_min=50000&budget_max=100000&market_size=none")
         data = resp.json()
         zips = [r["zip_code"] for r in data["results"]]
         assert "44105" in zips
         assert "46201" not in zips
 
     def test_result_shape(self, client):
-        resp = client.get("/api/scores")
+        resp = client.get("/api/scores?market_size=none")
         data = resp.json()
         r = data["results"][0]
         assert "zip_code" in r

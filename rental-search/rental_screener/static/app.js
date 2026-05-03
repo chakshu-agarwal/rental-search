@@ -29,6 +29,9 @@
         if (fMinRtp && fMinRtp.value) params.set("f_min_rtp", fMinRtp.value);
         var fMaxVac = document.getElementById("f-max-vacancy");
         if (fMaxVac && fMaxVac.value) params.set("f_max_vacancy", fMaxVac.value);
+        // Market size
+        var marketSize = document.getElementById("market-size");
+        if (marketSize) params.set("market_size", marketSize.value);
         // Range slider overrides
         document.querySelectorAll(".range-slider.range-min").forEach(function (slider) {
             var key = slider.dataset.key;
@@ -83,6 +86,8 @@
         if (fMinRtp && fMinRtp.value) params.set("f_min_rtp", fMinRtp.value);
         var fMaxVac = document.getElementById("f-max-vacancy");
         if (fMaxVac && fMaxVac.value) params.set("f_max_vacancy", fMaxVac.value);
+        var marketSize = document.getElementById("market-size");
+        if (marketSize) params.set("market_size", marketSize.value);
         return params.toString();
     }
 
@@ -141,6 +146,9 @@
         if (fMinRtp && params.get("f_min_rtp")) fMinRtp.value = params.get("f_min_rtp");
         var fMaxVac = document.getElementById("f-max-vacancy");
         if (fMaxVac && params.get("f_max_vacancy")) fMaxVac.value = params.get("f_max_vacancy");
+        // Market size
+        var marketSize = document.getElementById("market-size");
+        if (marketSize && params.get("market_size")) marketSize.value = params.get("market_size");
     }
 
     function triggerRescore(page) {
@@ -217,6 +225,8 @@
     function initCompleteness() {
         var select = document.getElementById("min-completeness");
         if (select) select.addEventListener("change", function() { triggerRescore(1); });
+        var marketSize = document.getElementById("market-size");
+        if (marketSize) marketSize.addEventListener("change", function() { triggerRescore(1); });
     }
 
     function initZipSearch() {
