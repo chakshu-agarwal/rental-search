@@ -23,10 +23,28 @@
     </div>
     <div style="flex:1"></div>
     <div style="text-align:right; font-size:12px; color:var(--text-muted);">
-        {% if context.price %}<div>Median Value: <span style="color:var(--text-bright); font-weight:600;">${{ "{:,.0f}".format(context.price) }}</span></div>{% endif %}
+        {% if context.price %}
+        <div>
+            {% if context.price_source == "redfin" %}Redfin:{% elif context.price_source == "zillow" %}Zillow:{% elif context.price_source == "census" %}Census:{% else %}Median Value:{% endif %}
+            <span style="color:var(--text-bright); font-weight:600;">${{ "{:,.0f}".format(context.price) }}</span>
+        </div>
+        {% if context.price_source == "redfin" and context.zillow_home_value %}
+        <div>Zillow ZHVI: <span style="color:var(--text-bright); font-weight:600;">${{ "{:,.0f}".format(context.zillow_home_value) }}</span></div>
+        {% endif %}
+        {% endif %}
         {% if context.rent %}<div>Median Rent: <span style="color:var(--text-bright); font-weight:600;">${{ "{:,.0f}".format(context.rent) }}/mo</span></div>{% endif %}
     </div>
 </div>
+
+{# ── 2b. Market Health Narrative ───────────────────────────────────────────── #}
+<!-- Market Health Narrative -->
+{% if context.market_health and context.market_health.summary %}
+<div style="padding:16px 24px; background:var(--bg-card); border-bottom:1px solid var(--border);">
+    <div style="font-size:13px; line-height:1.6; color:var(--text);">
+        {{ context.market_health.summary }}
+    </div>
+</div>
+{% endif %}
 
 {# ── 3 & 4. Two-column layout ──────────────────────────────────────────────── #}
 <div class="detail-columns">
@@ -155,6 +173,13 @@
                     <div class="value">{{ context.renter_pct }}%</div>
                     <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Census ACS</div>
                 </div>
+                {% if context.rental_vacancy_rate is not none %}
+                <div class="metric-card">
+                    <div class="label">Rental Vacancy</div>
+                    <div class="value">{{ "%.1f" | format(context.rental_vacancy_rate) }}%</div>
+                    <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Census B25004</div>
+                </div>
+                {% endif %}
             </div>
         </div>
 
@@ -186,6 +211,65 @@
                 </div>
             </div>
             <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Source: Census + Insurance lookup</div>
+        </div>
+        {% endif %}
+
+        {# ── 5b. Redfin Market Activity ──────────────────────────────────── #}
+        <!-- Redfin Market Activity -->
+        {% if context.redfin_dom is not none or context.redfin_months_supply is not none %}
+        <div style="margin-bottom:20px;">
+            <div class="section-title" style="color:var(--accent); margin-bottom:8px; font-size:12px;">Market Activity (Redfin)</div>
+            <div class="metric-grid">
+                {% if context.redfin_dom is not none %}
+                <div class="metric-card">
+                    <div class="label">Days on Market</div>
+                    <div class="value" style="color:{% if context.redfin_dom < 20 %}var(--green){% elif context.redfin_dom > 60 %}var(--red){% else %}var(--text-bright){% endif %}">{{ context.redfin_dom }}</div>
+                </div>
+                {% endif %}
+                {% if context.redfin_months_supply is not none %}
+                <div class="metric-card">
+                    <div class="label">Months Supply</div>
+                    <div class="value">{{ "%.1f" | format(context.redfin_months_supply) }}</div>
+                </div>
+                {% endif %}
+                {% if context.redfin_sale_to_list is not none %}
+                <div class="metric-card">
+                    <div class="label">Sale-to-List Ratio</div>
+                    <div class="value">{{ "%.1f%%" | format(context.redfin_sale_to_list * 100) }}</div>
+                </div>
+                {% endif %}
+                {% if context.redfin_inventory is not none %}
+                <div class="metric-card">
+                    <div class="label">Active Inventory</div>
+                    <div class="value">{{ context.redfin_inventory }}</div>
+                </div>
+                {% endif %}
+            </div>
+            {% if context.redfin_period %}
+            <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Source: Redfin MLS data, period ending {{ context.redfin_period }}</div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {# ── 5c. Property Type Breakdown ─────────────────────────────────── #}
+        <!-- Property Type Breakdown -->
+        {% if context.property_types and context.property_types | length > 0 %}
+        <div style="margin-bottom:20px;">
+            <div class="section-title" style="color:var(--accent); margin-bottom:8px; font-size:12px;">Price by Property Type (Redfin)</div>
+            <div style="background:var(--bg-card); border-radius:8px; border:1px solid var(--border); overflow:hidden; font-size:12px;">
+                <div style="display:flex; padding:6px 12px; border-bottom:1px solid var(--border); color:var(--text-muted); font-weight:600;">
+                    <span style="flex:2;">Type</span>
+                    <span style="flex:1; text-align:right;">Sale Price</span>
+                    <span style="flex:1; text-align:right;">Appr 10yr</span>
+                </div>
+                {% for pt in context.property_types %}
+                <div style="display:flex; padding:6px 12px; border-bottom:1px solid var(--border);">
+                    <span style="flex:2;">{{ pt.type | replace('_', ' ') }}</span>
+                    <span style="flex:1; text-align:right; font-weight:600;">{% if pt.sale_price %}${{ "{:,.0f}".format(pt.sale_price) }}{% else %}&mdash;{% endif %}</span>
+                    <span style="flex:1; text-align:right; color:{% if pt.appreciation_10yr and pt.appreciation_10yr >= 3 %}var(--green){% elif pt.appreciation_10yr and pt.appreciation_10yr < 0 %}var(--red){% else %}var(--text){% endif %}">{% if pt.appreciation_10yr %}{{ "%.1f%%" | format(pt.appreciation_10yr) }}{% else %}&mdash;{% endif %}</span>
+                </div>
+                {% endfor %}
+            </div>
         </div>
         {% endif %}
 

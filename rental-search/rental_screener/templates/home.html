@@ -185,6 +185,18 @@
   {% endif %}
 </section>
 
+<!-- Data Methodology Notes -->
+<div style="max-width:900px; margin:2rem auto; padding:0 2rem;">
+    <h3 style="color:var(--accent); margin-bottom:1rem;">Data Methodology Notes</h3>
+    <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:8px; padding:16px; font-size:13px; line-height:1.7; color:var(--text);">
+        <p><strong>Home Values:</strong> We prioritize Redfin median sale price (actual MLS closed transactions) over Zillow ZHVI (model-based Zestimate average). Census median home value is used as a last resort. The source is labeled on each ZIP's detail view.</p>
+        <p style="margin-top:8px;"><strong>Rent Data:</strong> Zillow ZORI tracks asking rents from actual Zillow listings using a repeat-rent methodology, smoothed over 3 months. It reflects current market asking rents (most recent: Mar 2026), not a multi-year average. Census median rent (5-year average, 2020-2024) is used as fallback for ZIPs without Zillow coverage.</p>
+        <p style="margin-top:8px;"><strong>Census Limitations:</strong> All Census-sourced metrics (vacancy, population, income, housing stock) are 5-year rolling averages (ACS 2020-2024). The 1-year ACS is not available at ZIP-code level. These metrics may not reflect recent market shifts.</p>
+        <p style="margin-top:8px;"><strong>Rental Vacancy vs Total Vacancy:</strong> Our scoring uses rental-specific vacancy (units vacant for rent / total rental units) from Census B25004, not total vacancy which includes for-sale, seasonal, and other vacant units.</p>
+        <p style="margin-top:8px;"><strong>Blended Data:</strong> The R/P ratio uses "All Residential" pricing from Redfin (or blended Zillow ZHVI) paired with blended Zillow ZORI rent (SFR + Condo + MFR). Property-type-specific breakdowns are shown in each ZIP's detail view.</p>
+    </div>
+</div>
+
 <!-- Footer -->
 <footer style="border-top: 1px solid var(--border); padding: 1.5rem 2rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
   Built for individual rental investors. Data from Census ACS, Zillow, BLS QCEW.
