@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from rental_screener.db import init_db
 from rental_screener.pipeline.runner import run_pipeline
 
-VALID_SOURCES = {"crosswalk", "zillow", "census", "bls", "hud", "insurance", "regulations", "merge"}
+VALID_SOURCES = {"crosswalk", "redfin", "zillow", "census", "bls", "hud", "insurance", "regulations", "merge"}
 
 
 def build_parser() -> argparse.ArgumentParser:

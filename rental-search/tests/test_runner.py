@@ -9,14 +9,14 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 def test_sources_list_is_ordered():
     names = [s["name"] for s in SOURCES]
-    assert names == ["crosswalk", "zillow", "census", "bls", "hud", "insurance", "regulations", "merge"]
+    assert names == ["crosswalk", "redfin", "zillow", "census", "bls", "hud", "insurance", "regulations", "merge"]
 
 
 def test_run_pipeline_logs_to_pipeline_runs(db_session):
     run_pipeline(
         db_session,
         data_dir=FIXTURES,
-        skip={"crosswalk", "zillow", "census", "bls", "hud", "merge"},
+        skip={"crosswalk", "redfin", "zillow", "census", "bls", "hud", "merge"},
     )
 
     runs = db_session.query(PipelineRun).all()
@@ -32,7 +32,7 @@ def test_run_pipeline_skip_flag(db_session):
     run_pipeline(
         db_session,
         data_dir=FIXTURES,
-        skip={"crosswalk", "zillow", "census", "bls", "hud", "insurance", "regulations", "merge"},
+        skip={"crosswalk", "redfin", "zillow", "census", "bls", "hud", "insurance", "regulations", "merge"},
     )
 
     runs = db_session.query(PipelineRun).all()

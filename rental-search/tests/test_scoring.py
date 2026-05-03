@@ -40,7 +40,7 @@ class TestScoreZip:
         zip_data = {
             "rent_to_price_ratio": 0.9,
             "job_growth_pct": 3.0,
-            "vacancy_rate": 4.0,
+            "rental_vacancy_rate": 4.0,
             "appreciation_10yr": 5.0,
             "operating_cost_pct": 30.0,
             "rent_to_income_pct": 22.0,
@@ -60,7 +60,7 @@ class TestScoreZip:
         zip_data = {
             "rent_to_price_ratio": 0.9,
             "job_growth_pct": None,
-            "vacancy_rate": 4.0,
+            "rental_vacancy_rate": 4.0,
         }
         weights = {
             "rent_to_price_ratio": 20, "job_growth_pct": 18, "vacancy_rate": 14,

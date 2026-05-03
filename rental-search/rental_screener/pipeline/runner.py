@@ -27,10 +27,12 @@ from rental_screener.pipeline.hud import (
 )
 from rental_screener.pipeline.insurance import load_insurance
 from rental_screener.pipeline.regulations import load_regulations
+from rental_screener.pipeline.redfin import download_redfin, parse_redfin, load_redfin
 from rental_screener.pipeline.merge import compute_derived_ratios
 
 SOURCES = [
     {"name": "crosswalk", "run": "_run_crosswalk"},
+    {"name": "redfin", "run": "_run_redfin"},
     {"name": "zillow", "run": "_run_zillow"},
     {"name": "census", "run": "_run_census"},
     {"name": "bls", "run": "_run_bls"},
@@ -92,6 +94,14 @@ def _run_crosswalk(session: Session, data_dir: Path, **kwargs) -> dict:
     if not filepath.exists():
         download_crosswalk(filepath)
     return load_crosswalk(session, filepath)
+
+
+def _run_redfin(session: Session, data_dir: Path, **kwargs) -> dict:
+    filepath = data_dir / "redfin_market_tracker.tsv"
+    if not filepath.exists():
+        download_redfin(filepath)
+    all_residential, property_types = parse_redfin(filepath)
+    return load_redfin(session, all_residential, property_types)
 
 
 def _run_zillow(session: Session, data_dir: Path, **kwargs) -> dict:

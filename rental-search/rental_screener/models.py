@@ -17,6 +17,7 @@ class ZipData(Base):
     median_home_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     total_housing_units: Mapped[int | None] = mapped_column(Integer, nullable=True)
     vacant_units: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    vacant_for_rent: Mapped[int | None] = mapped_column(Integer, nullable=True)
     owner_occupied: Mapped[int | None] = mapped_column(Integer, nullable=True)
     renter_occupied: Mapped[int | None] = mapped_column(Integer, nullable=True)
     units_2_to_4: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -25,10 +26,24 @@ class ZipData(Base):
     zillow_home_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     job_growth_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     insurance_annual: Mapped[float | None] = mapped_column(Float, nullable=True)
-    property_tax_rate: Mapped[float | None] = mapped_column(Float, nullable=True)  # State avg effective rate (e.g., 0.022 for 2.2%)
+    property_tax_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    # Redfin fields (All Residential — drives scoring)
+    redfin_sale_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    redfin_list_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    redfin_dom: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    redfin_inventory: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    redfin_months_supply: Mapped[float | None] = mapped_column(Float, nullable=True)
+    redfin_sale_to_list: Mapped[float | None] = mapped_column(Float, nullable=True)
+    redfin_homes_sold: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    redfin_period: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    # Computed ratios
     vacancy_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rental_vacancy_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
     rent_to_price_ratio: Mapped[float | None] = mapped_column(Float, nullable=True)
     rtp_source: Mapped[str | None] = mapped_column(String, nullable=True)  # "zillow" or "census"
+    price_source: Mapped[str | None] = mapped_column(String, nullable=True)  # "redfin", "zillow", or "census"
     rent_to_income_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     population_growth_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     operating_cost_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -43,6 +58,20 @@ class ZipData(Base):
     data_updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     census_vintage: Mapped[str | None] = mapped_column(String, nullable=True)
     zillow_month: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class RedfenPropertyType(Base):
+    """Per-ZIP, per-property-type Redfin market data for detail view."""
+    __tablename__ = "redfin_property_types"
+    zip_code: Mapped[str] = mapped_column(String, primary_key=True)
+    property_type: Mapped[str] = mapped_column(String, primary_key=True)  # SFR, MF_2_4, Townhouse, All_Residential
+    median_sale_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    median_list_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    median_dom: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    homes_sold: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    appreciation_5yr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    appreciation_10yr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    period_end: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class HudFmr(Base):

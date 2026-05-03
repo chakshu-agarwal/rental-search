@@ -7,7 +7,7 @@ from rental_screener.models import ZipData, HudFmr, ZipCounty, StateRegulation, 
 def test_all_tables_created(db_session):
     inspector = inspect(db_session.bind)
     tables = set(inspector.get_table_names())
-    assert tables == {"zip_data", "hud_fmr", "zip_county", "state_regulation", "pipeline_runs"}
+    assert tables == {"zip_data", "hud_fmr", "zip_county", "state_regulation", "pipeline_runs", "redfin_property_types"}
 
 
 def test_zip_data_columns(db_session):
@@ -19,7 +19,12 @@ def test_zip_data_columns(db_session):
         "median_home_value", "total_housing_units", "vacant_units",
         "owner_occupied", "renter_occupied", "units_2_to_4", "total_structures",
         "zillow_rent", "zillow_home_value", "job_growth_pct",
-        "insurance_annual", "vacancy_rate", "rent_to_price_ratio",
+        "insurance_annual", "property_tax_rate",
+        "redfin_sale_price", "redfin_list_price", "redfin_dom",
+        "redfin_inventory", "redfin_months_supply", "redfin_sale_to_list",
+        "redfin_homes_sold", "redfin_period",
+        "vacant_for_rent", "rental_vacancy_rate", "price_source",
+        "vacancy_rate", "rent_to_price_ratio",
         "rent_to_income_pct", "population_growth_pct", "operating_cost_pct",
         "small_mf_pct", "zhvi_5yr_ago", "zhvi_10yr_ago",
         "appreciation_5yr", "appreciation_10yr",

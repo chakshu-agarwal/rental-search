@@ -21,6 +21,7 @@ VARIABLES = {
     "B25077_001E": "median_home_value",
     "B25002_001E": "total_housing_units",
     "B25002_003E": "vacant_units",
+    "B25004_002E": "vacant_for_rent",
     "B25003_002E": "owner_occupied",
     "B25003_003E": "renter_occupied",
     "B25024_001E": "total_structures",
@@ -102,8 +103,8 @@ def parse_census_response(raw: list[list[str]], vintage: str) -> list[dict]:
 
         int_fields = [
             "population", "total_housing_units", "vacant_units",
-            "owner_occupied", "renter_occupied", "total_structures",
-            "units_2", "units_3_to_4",
+            "vacant_for_rent", "owner_occupied", "renter_occupied",
+            "total_structures", "units_2", "units_3_to_4",
         ]
         for field in int_fields:
             if field in col_map:
@@ -136,7 +137,7 @@ def parse_census_response(raw: list[list[str]], vintage: str) -> list[dict]:
 def load_census(session: Session, records: list[dict]) -> dict:
     census_fields = {
         "population", "median_income", "median_rent", "median_home_value",
-        "total_housing_units", "vacant_units", "owner_occupied", "renter_occupied",
+        "total_housing_units", "vacant_units", "vacant_for_rent", "owner_occupied", "renter_occupied",
         "units_2_to_4", "total_structures", "vacancy_rate", "small_mf_pct",
         "census_vintage", "state",
     }

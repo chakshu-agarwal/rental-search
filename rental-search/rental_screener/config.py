@@ -36,8 +36,8 @@ SCORING_VARIABLES: list[dict] = [
     },
     {
         "key": "vacancy_rate",
-        "label": "Vacancy Rate (%)",
-        "db_field": "vacancy_rate",
+        "label": "Rental Vacancy Rate (%)",
+        "db_field": "rental_vacancy_rate",
         "default_weight": 14,
         "ideal_min": 3.0,
         "ideal_max": 5.0,
