@@ -92,8 +92,8 @@ def parse_redfin(filepath: Path) -> tuple[dict[str, dict], dict[str, list[dict]]
         usecols=[
             "PERIOD_END", "REGION", "PROPERTY_TYPE", "IS_SEASONALLY_ADJUSTED",
             "MEDIAN_SALE_PRICE", "MEDIAN_LIST_PRICE", "MEDIAN_DOM",
-            "INVENTORY", "MONTHS_OF_SUPPLY", "AVG_SALE_TO_LIST",
-            "HOMES_SOLD", "STATE_CODE",
+            "INVENTORY", "INVENTORY_YOY", "MONTHS_OF_SUPPLY", "AVG_SALE_TO_LIST",
+            "HOMES_SOLD", "NEW_LISTINGS_YOY", "STATE_CODE",
         ],
     )
 
@@ -153,6 +153,8 @@ def parse_redfin(filepath: Path) -> tuple[dict[str, dict], dict[str, list[dict]]
             "redfin_sale_to_list": float(row["AVG_SALE_TO_LIST"]) if pd.notna(row["AVG_SALE_TO_LIST"]) else None,
             "redfin_homes_sold": int(row["HOMES_SOLD"]) if pd.notna(row["HOMES_SOLD"]) else None,
             "redfin_period": str(row["PERIOD_END"].date()) if pd.notna(row["PERIOD_END"]) else None,
+            "redfin_new_listings_yoy": float(row["NEW_LISTINGS_YOY"]) if pd.notna(row.get("NEW_LISTINGS_YOY")) else None,
+            "redfin_inventory_yoy": float(row["INVENTORY_YOY"]) if pd.notna(row.get("INVENTORY_YOY")) else None,
         }
 
     # Build property types dict

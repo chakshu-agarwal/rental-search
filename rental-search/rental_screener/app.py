@@ -277,6 +277,12 @@ def _build_market_health(z: ZipData, score_result: dict, renter_pct: float | Non
         elif z.rental_vacancy_rate > 10 and z.redfin_months_supply < 3:
             parts.append("Note: Census shows high vacancy, but current sales market is hot. Market may be recovering.")
 
+    # Supply trend warnings
+    if z.redfin_new_listings_yoy is not None and z.redfin_new_listings_yoy > 0.20:
+        parts.append(f"New listings up {z.redfin_new_listings_yoy:.0%} YoY — significant new supply entering the market.")
+    if z.redfin_inventory_yoy is not None and z.redfin_inventory_yoy > 0.30:
+        parts.append(f"Inventory growing {z.redfin_inventory_yoy:.0%} YoY — supply accumulating faster than absorption.")
+
     # Thin market warning
     if z.redfin_homes_sold is not None and z.redfin_homes_sold < 10:
         parts.append(f"Caution: Only {z.redfin_homes_sold} home sales recorded in this 90-day period — median price based on thin data. Verify pricing with local agents.")
@@ -589,6 +595,8 @@ def get_zip_detail(
             "redfin_months_supply": z.redfin_months_supply,
             "redfin_sale_to_list": z.redfin_sale_to_list,
             "redfin_inventory": z.redfin_inventory,
+            "redfin_new_listings_yoy": z.redfin_new_listings_yoy,
+            "redfin_inventory_yoy": z.redfin_inventory_yoy,
             "redfin_period": z.redfin_period,
             "hud_fmr": fmr_dict,
             "rent_confidence_gap_pct": round(rent_confidence, 1) if rent_confidence else None,

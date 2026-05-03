@@ -80,9 +80,9 @@ SCORING_VARIABLES: list[dict] = [
         "db_field": "population_growth_pct",
         "default_weight": 8,
         "ideal_min": 0.5,
-        "ideal_max": 3.0,
+        "ideal_max": 6.0,
         "score_min": -2.0,
-        "score_max": 6.0,
+        "score_max": 10.0,
     },
     {
         "key": "small_mf_pct",

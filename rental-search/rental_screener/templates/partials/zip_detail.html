@@ -245,6 +245,18 @@
                     <div class="value">{{ context.redfin_inventory }}</div>
                 </div>
                 {% endif %}
+                {% if context.redfin_new_listings_yoy is not none %}
+                <div class="metric-card">
+                    <div class="label">New Listings YoY</div>
+                    <div class="value" style="color:{% if context.redfin_new_listings_yoy > 0.2 %}var(--red){% elif context.redfin_new_listings_yoy < -0.1 %}var(--green){% else %}var(--text-bright){% endif %}">{{ "%.0f%%" | format(context.redfin_new_listings_yoy * 100) }}</div>
+                </div>
+                {% endif %}
+                {% if context.redfin_inventory_yoy is not none %}
+                <div class="metric-card">
+                    <div class="label">Inventory YoY</div>
+                    <div class="value" style="color:{% if context.redfin_inventory_yoy > 0.3 %}var(--red){% elif context.redfin_inventory_yoy < -0.1 %}var(--green){% else %}var(--text-bright){% endif %}">{{ "%.0f%%" | format(context.redfin_inventory_yoy * 100) }}</div>
+                </div>
+                {% endif %}
             </div>
             {% if context.redfin_period %}
             <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Source: Redfin MLS data, period ending {{ context.redfin_period }}</div>

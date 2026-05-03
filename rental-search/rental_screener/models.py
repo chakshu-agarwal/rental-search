@@ -37,6 +37,8 @@ class ZipData(Base):
     redfin_sale_to_list: Mapped[float | None] = mapped_column(Float, nullable=True)
     redfin_homes_sold: Mapped[int | None] = mapped_column(Integer, nullable=True)
     redfin_period: Mapped[str | None] = mapped_column(String, nullable=True)
+    redfin_new_listings_yoy: Mapped[float | None] = mapped_column(Float, nullable=True)
+    redfin_inventory_yoy: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     # Computed ratios
     vacancy_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
