@@ -88,6 +88,7 @@ def _zip_to_data_dict(z: ZipData, fmr: HudFmr | None = None) -> dict:
         "rent_to_price_ratio": z.rent_to_price_ratio,
         "job_growth_pct": z.job_growth_pct,
         "vacancy_rate": z.vacancy_rate,
+        "rental_vacancy_rate": z.rental_vacancy_rate,
         "appreciation_10yr": z.appreciation_10yr,
         "operating_cost_pct": z.operating_cost_pct,
         "rent_to_income_pct": z.rent_to_income_pct,
@@ -205,30 +206,58 @@ def _build_market_health(z: ZipData, score_result: dict, renter_pct: float | Non
         else:
             parts.append(f"Balanced renter mix ({renter_pct:.0f}%).")
 
-    # Redfin real-time context
-    redfin_parts = []
-    if z.redfin_dom is not None:
-        if z.redfin_dom < 20:
-            redfin_parts.append(f"homes sell fast ({z.redfin_dom} days)")
-        elif z.redfin_dom > 60:
-            redfin_parts.append(f"homes sit long ({z.redfin_dom} days on market)")
+    # Redfin real-time context — with analytical insight, not just facts
+    if z.redfin_dom is not None or z.redfin_months_supply is not None:
+        # Determine overall market temperature
+        signals_hot = 0
+        signals_cold = 0
+        if z.redfin_dom is not None:
+            if z.redfin_dom < 20:
+                signals_hot += 1
+            elif z.redfin_dom > 45:
+                signals_cold += 1
+        if z.redfin_months_supply is not None:
+            if z.redfin_months_supply < 3:
+                signals_hot += 1
+            elif z.redfin_months_supply > 6:
+                signals_cold += 1
+        if z.redfin_sale_to_list is not None:
+            if z.redfin_sale_to_list > 1.0:
+                signals_hot += 1
+            elif z.redfin_sale_to_list < 0.97:
+                signals_cold += 1
+
+        if signals_hot >= 2:
+            market_temp = "hot"
+            insight = (
+                f"Current sales market is hot — homes sell in {z.redfin_dom} days"
+                if z.redfin_dom else "Current sales market is hot"
+            )
+            insight += ". Strong demand likely means easy tenant placement, but expect purchase competition and potential bidding wars."
+        elif signals_cold >= 2:
+            market_temp = "soft"
+            insight = (
+                f"Current sales market is soft — homes sit for {z.redfin_dom} days"
+                if z.redfin_dom else "Current sales market is soft"
+            )
+            if z.redfin_months_supply and z.redfin_months_supply > 6:
+                insight += f" with {z.redfin_months_supply:.1f} months of inventory"
+            insight += ". This may signal weakening rental demand — some sellers may convert to landlords, increasing rental competition. Good for negotiating purchase price, but validate rental demand before committing."
         else:
-            redfin_parts.append(f"homes take {z.redfin_dom} days to sell")
+            market_temp = "balanced"
+            insight = (
+                f"Current sales market is balanced — homes take {z.redfin_dom} days to sell"
+                if z.redfin_dom else "Current sales market is balanced"
+            )
+            insight += ". Reasonable conditions to buy and negotiate. Rental demand should be steady."
 
-    if z.redfin_months_supply is not None:
-        if z.redfin_months_supply < 3:
-            redfin_parts.append("tight supply")
-        elif z.redfin_months_supply > 6:
-            redfin_parts.append(f"{z.redfin_months_supply:.1f} months supply (buyer's market)")
+        if z.redfin_sale_to_list is not None:
+            if z.redfin_sale_to_list > 1.0:
+                insight += f" Homes selling above asking ({z.redfin_sale_to_list:.0%} of list price)."
+            elif z.redfin_sale_to_list < 0.95:
+                insight += f" Homes selling well below asking ({z.redfin_sale_to_list:.0%} of list price) — room to negotiate."
 
-    if z.redfin_sale_to_list is not None:
-        if z.redfin_sale_to_list > 1.0:
-            redfin_parts.append(f"selling above asking ({z.redfin_sale_to_list:.0%})")
-        elif z.redfin_sale_to_list < 0.95:
-            redfin_parts.append(f"selling below asking ({z.redfin_sale_to_list:.0%})")
-
-    if redfin_parts:
-        parts.append("Current market: " + ", ".join(redfin_parts) + ".")
+        parts.append(insight)
 
     # Flag divergence between Census (lagging) and Redfin (current)
     if z.rental_vacancy_rate is not None and z.redfin_months_supply is not None:

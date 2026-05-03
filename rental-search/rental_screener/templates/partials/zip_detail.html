@@ -65,6 +65,7 @@
         {% elif key == 'job_growth_pct' %}
             {% set raw_display = ("%.2f%%" | format(raw)) if raw is not none else '&mdash;' %}
         {% elif key == 'vacancy_rate' %}
+            {% set raw = scores_raw.get('rental_vacancy_rate') if scores_raw else None %}
             {% set raw_display = ("%.1f%%" | format(raw)) if raw is not none else '&mdash;' %}
         {% elif key == 'appreciation_10yr' %}
             {% set raw_display = ("%.1f%%" | format(raw)) if raw is not none else '&mdash;' %}
@@ -89,7 +90,7 @@
         {% elif key == 'job_growth_pct' %}
             {% set source_label = "BLS QCEW" %}
         {% elif key == 'vacancy_rate' %}
-            {% set source_label = "Census ACS " + (context.get('census_vintage', '') or '') if context else 'Census ACS' %}
+            {% set source_label = "Rental Vacancy — Census B25004" %}
         {% elif key == 'appreciation_10yr' %}
             {% set source_label = "Zillow ZHVI 10yr" %}
         {% elif key == 'operating_cost_pct' %}
@@ -173,11 +174,11 @@
                     <div class="value">{{ context.renter_pct }}%</div>
                     <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Census ACS</div>
                 </div>
-                {% if context.rental_vacancy_rate is not none %}
+                {% if context.vacancy_rate is not none %}
                 <div class="metric-card">
-                    <div class="label">Rental Vacancy</div>
-                    <div class="value">{{ "%.1f" | format(context.rental_vacancy_rate) }}%</div>
-                    <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">Census B25004</div>
+                    <div class="label">Total Vacancy</div>
+                    <div class="value">{{ "%.1f" | format(context.vacancy_rate) }}%</div>
+                    <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">All vacant units — Census B25002</div>
                 </div>
                 {% endif %}
             </div>

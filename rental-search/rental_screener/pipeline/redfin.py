@@ -31,6 +31,7 @@ PROPERTY_TYPE_MAP = {
     "Single Family Residential": "SFR",
     "Multi-Family (2-4 Unit)": "MF_2_4",
     "Townhouse": "Townhouse",
+    "Condo/Co-op": "Condo",
 }
 
 
