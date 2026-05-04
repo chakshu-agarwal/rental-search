@@ -623,11 +623,13 @@ def map_view(request: Request):
 
 
 @app.get("/api/map-data")
-def get_map_data(request: Request, session: Session = Depends(get_db)):
-    """Return ZIP coordinates + composite scores for the map.
-
-    Only includes continental US ZIPs with all 7 scored variables populated.
-    """
+def get_map_data(
+    request: Request,
+    market_size: str = Query("standard"),
+    min_completeness: int = Query(6, ge=1, le=7),
+    session: Session = Depends(get_db),
+):
+    """Return ZIP coordinates + composite scores for the map."""
     import csv
 
     # Load ZIP coordinates from cached file
@@ -648,7 +650,6 @@ def get_map_data(request: Request, session: Session = Depends(get_db)):
     # Query continental US ZIPs with market size filter
     excluded = _get_excluded_states(session)
     query = session.query(ZipData).filter(~ZipData.state.in_(excluded))
-    market_size = dict(request.query_params).get("market_size", "standard")
     query = _apply_market_size_filter(query, market_size)
     zips = query.all()
 
@@ -668,8 +669,7 @@ def get_map_data(request: Request, session: Session = Depends(get_db)):
         data_dict = _zip_to_data_dict(z, fmr)
         score_result = score_zip(data_dict, weights, ranges)
 
-        # Only include ZIPs with all 7 scored variables
-        if _completeness_count(score_result["data_completeness"]) < 7:
+        if _completeness_count(score_result["data_completeness"]) < min_completeness:
             continue
 
         results.append({

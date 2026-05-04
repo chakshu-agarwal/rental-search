@@ -149,6 +149,24 @@
     <a id="screener-link" class="nav-link">Screener</a>
     <script>document.getElementById('screener-link').href = '/screener' + window.location.search;</script>
     <div style="display:flex; align-items:center; gap:6px; margin-left:16px;">
+        <span style="font-size:12px; color:var(--text-muted, #888);">Market Size:</span>
+        <select id="market-size-filter" style="background:var(--bg-input, #0f1629); border:1px solid var(--border, #333); border-radius:6px; padding:4px 8px; color:var(--text-bright, #fff); font-size:12px;">
+            <option value="standard" selected>Standard (5+ sales, 200+ renters, 5k+ pop)</option>
+            <option value="all">All ZIPs</option>
+        </select>
+    </div>
+    <span style="color:var(--border, #333);">|</span>
+    <div style="display:flex; align-items:center; gap:6px;">
+        <span style="font-size:12px; color:var(--text-muted, #888);">Min Data:</span>
+        <select id="min-completeness-filter" style="background:var(--bg-input, #0f1629); border:1px solid var(--border, #333); border-radius:6px; padding:4px 8px; color:var(--text-bright, #fff); font-size:12px;">
+            <option value="4">4 / 7 metrics</option>
+            <option value="5">5 / 7 metrics</option>
+            <option value="6" selected>6 / 7 metrics</option>
+            <option value="7">7 / 7 metrics</option>
+        </select>
+    </div>
+    <span style="color:var(--border, #333);">|</span>
+    <div style="display:flex; align-items:center; gap:6px;">
         <span style="font-size:12px; color:var(--text-muted, #888);">R/P Source:</span>
         <select id="rtp-filter" style="background:var(--bg-input, #0f1629); border:1px solid var(--border, #333); border-radius:6px; padding:4px 8px; color:var(--text-bright, #fff); font-size:12px;">
             <option value="all" selected>All</option>
@@ -337,20 +355,27 @@
     }
 
     // ── Fetch & render ──────────────────────────────────────────────────────
-    // Pass weight/range params from URL to map-data endpoint
-    var mapDataUrl = '/api/map-data' + window.location.search;
-    fetch(mapDataUrl)
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-            allMapData = data;
-            rebuildLayers();
-        })
-        .catch(function (err) {
-            document.getElementById('map-stats').textContent = 'Error loading map data.';
-            console.error('Map data fetch error:', err);
-        });
+    function fetchMapData() {
+        // Build URL: carry through weight/range params, add server-side filter params
+        var base = new URLSearchParams(window.location.search);
+        base.set('market_size', document.getElementById('market-size-filter').value);
+        base.set('min_completeness', document.getElementById('min-completeness-filter').value);
+        var url = '/api/map-data?' + base.toString();
 
-    // Re-render on zoom or filter change
+        document.getElementById('map-stats').textContent = 'Loading map data...';
+        fetch(url)
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                allMapData = data;
+                rebuildLayers();
+            })
+            .catch(function (err) {
+                document.getElementById('map-stats').textContent = 'Error loading map data.';
+                console.error('Map data fetch error:', err);
+            });
+    }
+
+    // Re-render on zoom or client-side filter change
     map.on('zoomend', rebuildLayers);
     document.getElementById('rtp-filter').addEventListener('change', rebuildLayers);
     ['f-min-score-map', 'f-min-rtp-map', 'f-max-vacancy-map'].forEach(function(id) {
@@ -358,11 +383,20 @@
         if (el) el.addEventListener('input', rebuildLayers);
     });
 
+    // Server-side filters trigger a full refetch
+    document.getElementById('market-size-filter').addEventListener('change', fetchMapData);
+    document.getElementById('min-completeness-filter').addEventListener('change', fetchMapData);
+
     // Restore filter values from URL params
     var urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('market_size')) document.getElementById('market-size-filter').value = urlParams.get('market_size');
+    if (urlParams.get('min_completeness')) document.getElementById('min-completeness-filter').value = urlParams.get('min_completeness');
     if (urlParams.get('f_min_score')) document.getElementById('f-min-score-map').value = urlParams.get('f_min_score');
     if (urlParams.get('f_min_rtp')) document.getElementById('f-min-rtp-map').value = urlParams.get('f_min_rtp');
     if (urlParams.get('f_max_vacancy')) document.getElementById('f-max-vacancy-map').value = urlParams.get('f_max_vacancy');
+
+    // Initial load
+    fetchMapData();
 
     // Close panel on map click
     map.on('click', function () {
