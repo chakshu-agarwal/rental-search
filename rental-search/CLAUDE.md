@@ -89,7 +89,7 @@ python -m rental_screener.pipeline --only merge         # Re-compute derived rat
 
 Order: crosswalk → redfin → zillow → census (2023 prev + 2024 primary) → bls → hud → insurance → regulations → merge
 
-Cached files in `data/` — pipeline skips download if file exists. Delete file to force re-download.
+Cached files in `data/` — pipeline skips download if file exists. Delete file to force re-download. Exception: `data/zip_coords.csv` is committed to git (static ZIP-code lat/lng reference data, ~900KB, required for the map view). All other `data/` files are gitignored.
 
 ## File Structure
 
@@ -141,5 +141,6 @@ Tests use in-memory SQLite with `StaticPool` for connection sharing across FastA
 - **Python 3.12** required (uses `str | None` union syntax). Install via `brew install python@3.12` on macOS.
 - **No Alembic** — schema migrations are handled by deleting the DB and re-running the pipeline.
 - **Redfin file is 1.5GB** — cached in `data/`. Delete to force re-download.
+- **`data/zip_coords.csv` is the one committed file in `data/`** — static ZIP lat/lng coordinates for the map. Don't gitignore it.
 - **Git:** Don't use `git add -A` — sibling directories in the parent folder will be picked up. Use specific file paths.
 - **API keys** go in `.env` (gitignored). Template at `.env.example`.
