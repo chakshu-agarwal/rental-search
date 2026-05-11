@@ -50,7 +50,7 @@ def run_pipeline(
     only: set[str] | None = None,
     census_key: str | None = None,
     hud_token: str | None = None,
-    bls_year: int = 2023,
+    bls_year: int = 2024,
     census_year: int = 2023,
 ) -> None:
     skip = skip or set()
